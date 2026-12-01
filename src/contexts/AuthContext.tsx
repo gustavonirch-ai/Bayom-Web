@@ -10,7 +10,7 @@ interface AuthContextValue {
     name: string,
     email: string,
     password: string,
-  ) => Promise<{ user: UserProfile; verificationCode?: string }>;
+  ) => Promise<{ user: UserProfile | null; confirmationRequired?: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<UserProfile | null>;
   setUserDirect: (user: UserProfile | null) => void;
@@ -49,16 +49,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     const data = await apiRequest<{
-      token: string;
-      user: UserProfile;
-      verificationCode?: string;
+      token?: string;
+      user?: UserProfile;
+      confirmationRequired?: boolean;
     }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
+    if (data.confirmationRequired) {
+      setInMemoryAuthToken(null);
+      setUser(null);
+      return {user:null,confirmationRequired:true};
+    }
+    if (!data.token || !data.user) throw new Error('Não foi possível concluir o cadastro.');
     setInMemoryAuthToken(data.token);
     setUser(data.user);
-    return { user: data.user, verificationCode: data.verificationCode };
+    return {user:data.user,confirmationRequired:false};
   }, []);
 
   const logout = useCallback(async () => {

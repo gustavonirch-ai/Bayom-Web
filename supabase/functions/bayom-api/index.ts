@@ -69,7 +69,10 @@ Deno.serve(async(req)=>{
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=="string"||password.length<1||password.length>100)throw new HttpError(400,"E-mail ou senha inválidos.");
    const register=route.endsWith("register");if(register&&(password.length<8||name.length<2))throw new HttpError(400,"Informe nome e senha de pelo menos 8 caracteres.");
    let result:any;try{result=await upstream(register?"/auth/v1/signup":"/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password,...(register?{data:{name}}:{})})})}catch(e){if(e instanceof HttpError&&e.status===429)throw e;throw new HttpError(register?400:401,register?"Não foi possível criar a conta. Confira o e-mail ou tente entrar.":"E-mail ou senha incorretos, ou confirmação de e-mail pendente.")}
-   if(!result.access_token||!result.user?.email_confirmed_at)return json({error:"Confirme seu e-mail pela mensagem enviada pelo Supabase e depois faça login."},409);
+   if(!result.access_token||!result.user?.email_confirmed_at){
+    if(register)return json({confirmationRequired:true,message:"Confirme seu e-mail"},202);
+    throw new HttpError(401,"Confirme seu e-mail antes de entrar.");
+   }
    const user=await profile(result.user);return json({token:result.access_token,user},register?201:200,sessionHeaders(result));
   }
   if(route==="auth/forgot-password"&&m==="POST"){const email=safe(body.email,120);if(!email.includes("@"))throw new HttpError(400,"Informe um e-mail válido.");try{await upstream("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})})}catch(e){if(e instanceof HttpError&&e.status===429)throw e;}return json({message:"Se o e-mail estiver cadastrado, você receberá instruções."})}
@@ -93,6 +96,6 @@ Deno.serve(async(req)=>{
   if(route==="sessions"&&m==="GET"){const rows=await db("bayom_live_sessions",{owner_id:eq(owner),select:"id,pin,activity_id,status,created_at",limit:"50",order:"created_at.desc"});return json({sessions:rows.map((r:any)=>({id:r.id,pin:r.pin,activityId:r.activity_id,activityTitle:"Atividade",status:r.status,participantsCount:0,startedAt:r.created_at,finishedAt:null}))})}
   if(route==="reports"&&m==="GET")return json({reports:[]});
   if(route==="ai/usage"&&m==="GET")return json({used:0,limit:3,configured:false});
-  throw new HttpError(501,"Esta funcionalidade ainda está em migração para o Supabase.");
+  throw new HttpError(501,"Esta funcionalidade ainda não está disponível.");
  }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("Bayom request failed",e instanceof Error?e.name:"unknown");return json({error:"Erro interno do backend."},500)}
 });

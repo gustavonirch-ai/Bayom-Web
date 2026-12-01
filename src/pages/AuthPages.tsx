@@ -116,18 +116,14 @@ export const LoginPage: React.FC = () => {
 };
 
 export const RegisterPage: React.FC = () => {
-  const { register, refreshUser } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [verificationStep, setVerificationStep] = useState<{
-    code: string;
-    input: string;
-    done: boolean;
-  } | null>(null);
+  const [verificationStep, setVerificationStep] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,12 +136,9 @@ export const RegisterPage: React.FC = () => {
     setSubmitting(true);
     try {
       const res = await register(parsed.data.name, parsed.data.email, parsed.data.password);
-      if (res.verificationCode) {
-        setVerificationStep({
-          code: res.verificationCode,
-          input: res.verificationCode,
-          done: false,
-        });
+      if (res.confirmationRequired) {
+        setPassword('');
+        setVerificationStep(true);
       } else {
         navigate('/app/onboarding');
       }
@@ -156,21 +149,6 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  const handleConfirmEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!verificationStep) return;
-    setError(null);
-    try {
-      await apiRequest('/api/auth/verify-email', {
-        method: 'POST',
-        body: JSON.stringify({ token: verificationStep.input }),
-      });
-      await refreshUser();
-      navigate('/app/onboarding');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Código inválido.');
-    }
-  };
 
   return (
     <PublicLayout>
@@ -278,59 +256,22 @@ export const RegisterPage: React.FC = () => {
               </div>
               </motion.div>
             ) : (
-              <motion.form
+              <motion.div
                 key="register-verify"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18, ease: BAYOM_EASE }}
-                onSubmit={handleConfirmEmail}
-                className="space-y-4"
+                className="space-y-4 text-center"
+                role="status"
               >
-                <div className="flex items-center gap-2.5 text-[#235C41]">
-                  <MailCheck className="w-5 h-5" />
-                  <h1 className="font-display text-xl font-bold text-[#102E24]">
-                    Confirme seu e-mail
-                  </h1>
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#C5E5A0]/50 text-[#235C41]">
+                  <MailCheck className="w-7 h-7" />
                 </div>
-                <p className="text-sm text-[#14251E]/75">
-                  Geramos um código de confirmação para validar o endereço <strong>{email}</strong>.
-                </p>
-                {error && (
-                  <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
-                    {error}
-                  </div>
-                )}
-                <div>
-                  <label className="block text-xs font-semibold text-[#14251E] mb-1">
-                    Código de confirmação
-                  </label>
-                  <input
-                    type="text"
-                    value={verificationStep.input}
-                    onChange={(e) =>
-                      setVerificationStep({ ...verificationStep, input: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
-                  />
-                </div>
-                <div className="flex gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/app/onboarding')}
-                    className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold text-[#14251E] cursor-pointer"
-                  >
-                    Confirmar depois
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#235C41] text-white text-sm font-semibold hover:bg-[#102E24] cursor-pointer"
-                  >
-                    Validar e seguir
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.form>
+                <h1 className="font-display text-2xl font-bold text-[#102E24]">Confirme seu e-mail</h1>
+                <p className="text-sm text-[#14251E]/75">Confira sua caixa de entrada e siga as instruções para confirmar seu cadastro.</p>
+                <Link to="/entrar" className="block w-full rounded-lg bg-[#235C41] px-4 py-3 text-sm font-semibold text-white hover:bg-[#102E24]">Ir para o login</Link>
+              </motion.div>
             )}
           </AnimatePresence>
         </motion.div>
