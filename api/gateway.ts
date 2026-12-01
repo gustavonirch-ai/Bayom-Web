@@ -17,19 +17,16 @@ export default async function gateway(req:Request,res:ServerResponse) {
   if(!/^[a-zA-Z0-9_/-]+$/.test(route)||route.includes('//'))return reply(400,{error:'Rota inválida.'});
   incoming.searchParams.delete('__bayom_path');
   const configured=process.env.BAYOM_BACKEND_URL;
-  if(!configured){
-    if(req.method==='GET'){
+  const supabaseFunction='https://qdfmjyyohmixpgavgmew.supabase.co/functions/v1/bayom-api';
+  if(req.method==='GET'){
       if(route==='avatars')return reply(200,{avatars:BAYOM_AVATARS});
       if(route==='plans')return reply(200,{plans:BAYOM_PLANS});
       if(route==='templates')return reply(200,{templates:BAYOM_TEMPLATES});
-      if(route==='auth/me')return reply(401,{error:'Sessão não autenticada.'});
-    }
-    return reply(503,{error:'Backend Bayom ainda não configurado. As partidas e contas estarão disponíveis após a conexão do servidor persistente.'});
   }
   try {
-    const origin=new URL(configured);
+    const origin=new URL(configured||supabaseFunction);
     if(origin.protocol!=='https:'||origin.username||origin.password)throw new Error('Invalid backend URL');
-    const target=new URL('/api/'+route,origin.origin);
+    const target=configured?new URL('/api/'+route,origin.origin):new URL(supabaseFunction+'/'+route);
     target.search=incoming.search;
     const headers=new Headers();
     for(const key of ['content-type','accept','authorization','cookie','stripe-signature']){
