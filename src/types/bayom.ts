@@ -1,4 +1,4 @@
-export type UserRole = 'aplicador' | 'gestor' | 'admin';
+export type UserRole = 'aluno' | 'aplicador' | 'gestor' | 'admin';
 export type PlanId = 'free' | 'pro' | 'escola';
 
 export type SlideType =
@@ -33,6 +33,8 @@ export interface UserProfile {
   email: string;
   emailVerified: boolean;
   role: UserRole;
+  canAccessPanel?: boolean;
+  canUploadCustomAvatar?: boolean;
   plan: PlanId;
   organizationId: string | null;
   onboardingCompleted: boolean;

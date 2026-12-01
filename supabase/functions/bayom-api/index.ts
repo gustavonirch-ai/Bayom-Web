@@ -22,11 +22,22 @@ async function identity(req:Request){
  const token=authToken(req);if(!token)throw new HttpError(401,"Faça login novamente.");
  try{const u=await upstream("/auth/v1/user",{},anon,token);if(!u?.id||!u.email_confirmed_at)throw Error();return u}catch{throw new HttpError(401,"Sessão inválida ou e-mail não confirmado.")}
 }
+async function permissions(u:any){
+ if(!u?.id||!u.email_confirmed_at||typeof u.email!=="string")return {accountType:"aplicador",panelAccess:true,customAvatar:false};
+ const p=(await db("bayom_reserved_accounts",{email:eq(u.email.toLowerCase()),select:"account_type,panel_access,custom_avatar"}))[0];
+ if(!p)return {accountType:"aplicador",panelAccess:true,customAvatar:false};
+ if(p.custom_avatar){
+   const grants=await db("bayom_custom_avatar_permissions",{user_id:eq(u.id),select:"user_id"});
+   if(!grants.length){try{await db("bayom_custom_avatar_permissions",{},"POST",{user_id:u.id})}catch{const check=await db("bayom_custom_avatar_permissions",{user_id:eq(u.id),select:"user_id"});if(!check.length)throw new HttpError(502,"Não foi possível validar a permissão.");}}
+ }
+ return {accountType:p.account_type,panelAccess:p.panel_access===true,customAvatar:p.custom_avatar===true};
+}
 async function profile(u:any){
+ const access=await permissions(u);
  let p=(await db("bayom_profiles",{user_id:eq(u.id),select:"*"}))[0];
  if(!p){try{p=(await db("bayom_profiles",{},"POST",{user_id:u.id,name:safe(u.user_metadata?.name,80)||"Aplicador"}))[0]}catch{p=(await db("bayom_profiles",{user_id:eq(u.id),select:"*"}))[0]}}
  if(!p)throw new HttpError(502,"Perfil indisponível.");
- return {id:u.id,name:p.name,email:u.email,emailVerified:!!u.email_confirmed_at,role:"aplicador",plan:"free",organizationId:null,onboardingCompleted:p.onboarding_completed,onboardingGoal:p.onboarding_goal,createdAt:p.created_at,updatedAt:p.updated_at};
+ return {id:u.id,name:p.name,email:u.email,emailVerified:!!u.email_confirmed_at,role:access.accountType,canAccessPanel:access.panelAccess,canUploadCustomAvatar:access.customAvatar,plan:"free",organizationId:null,onboardingCompleted:p.onboarding_completed,onboardingGoal:p.onboarding_goal,createdAt:p.created_at,updatedAt:p.updated_at};
 }
 const limits={id:"free",name:"Free",audience:"Para começar",priceMonthlyCents:0,priceLabel:"R$ 0/mês",maxActiveActivities:3,maxTeamsPerSession:15,maxQuestionsPerActivity:20,aiMonthlyLimit:3,maxHosts:1,features:["Biblioteca de mascotes"]};
 function activityData(input:any){
@@ -64,6 +75,7 @@ Deno.serve(async(req)=>{
   if(route==="auth/forgot-password"&&m==="POST"){const email=safe(body.email,120);if(!email.includes("@"))throw new HttpError(400,"Informe um e-mail válido.");try{await upstream("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})})}catch(e){if(e instanceof HttpError&&e.status===429)throw e;}return json({message:"Se o e-mail estiver cadastrado, você receberá instruções."})}
   if(route==="auth/logout"&&m==="POST"){const token=authToken(req);if(token)try{await upstream("/auth/v1/logout",{method:"POST"},anon,token)}catch{}const h=new Headers();h.append("Set-Cookie","bayom_access=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");return json({ok:true},200,h)}
   const u=await identity(req);const owner=u.id;
+  if(route==="avatar-access"&&m==="POST"){const p=await permissions(u);if(!p.customAvatar)throw new HttpError(403,"Esta conta só pode usar a biblioteca Bayom.");return json({accessToken:authToken(req)});}
   if(route==="auth/me"&&m==="GET")return json({user:await profile(u)});
   if(route==="auth/profile"&&m==="PATCH"){await profile(u);const name=safe(body.name,80);if(name.length<2)throw new HttpError(400,"Informe seu nome.");await db("bayom_profiles",{user_id:eq(owner)},"PATCH",{name,updated_at:new Date().toISOString()});return json({user:await profile(u)})}
   if(route==="auth/onboarding"&&m==="POST"){await profile(u);await db("bayom_profiles",{user_id:eq(owner)},"PATCH",{onboarding_completed:true,onboarding_goal:safe(body.goal,120),updated_at:new Date().toISOString()});return json({user:await profile(u)})}

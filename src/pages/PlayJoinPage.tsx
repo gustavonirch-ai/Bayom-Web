@@ -24,6 +24,7 @@ import { WaitingRoundVideo } from '../components/WaitingRoundVideo';
 import { BAYOM_AVATARS } from '../data/avatars';
 import { useSessionSocket } from '../hooks/useSessionSocket';
 import { apiRequest } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import { playCorrect, playWrong } from '../lib/sound';
 import type { LiveSessionPublicState } from '../types/bayom';
 
@@ -58,6 +59,7 @@ const TEAM_NAME_IDEAS = [
 export const PlayJoinPage: React.FC = () => {
   const { pin: paramPin } = useParams<{ pin?: string }>();
   const navigate = useNavigate();
+  const {user} = useAuth();
 
   const [pinInput, setPinInput] = useState(paramPin || '');
   const [lookupInfo, setLookupInfo] = useState<{
@@ -75,11 +77,10 @@ export const PlayJoinPage: React.FC = () => {
   const [avatarPickerOpen,setAvatarPickerOpen]=useState(false);
   const [customPhoto,setCustomPhoto]=useState<string|null>(null);
   const [specialToken,setSpecialToken]=useState('');
-  const [specialPassword,setSpecialPassword]=useState('');
-  const [specialOpen,setSpecialOpen]=useState(false);
   const [specialLoading,setSpecialLoading]=useState(false);
-  const unlockPhoto=async()=>{setSpecialLoading(true);setError(null);try{const result=await apiRequest<{accessToken:string}>('/api/avatar-access',{method:'POST',body:JSON.stringify({password:specialPassword})});setSpecialToken(result.accessToken);}catch(err){setError(err instanceof Error?err.message:'Acesso indisponível.');}finally{setSpecialPassword('');setSpecialLoading(false);}};
-  const choosePhoto=async(file?:File)=>{if(!file||!specialToken)return;setError(null);try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw new Error('Selecione PNG, JPEG ou WebP de até 8 MB.');const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Não foi possível processar a imagem.');const side=Math.min(bitmap.width,bitmap.height);ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);bitmap.close();const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>180000)throw new Error('Imagem muito grande.');setCustomPhoto(data);setAvatarId('custom');}catch(err){setError(err instanceof Error?err.message:'Imagem inválida.');}};
+  const unlockPhoto=async()=>{setSpecialLoading(true);setError(null);try{const result=await apiRequest<{accessToken:string}>('/api/avatar-access',{method:'POST',body:JSON.stringify({})});setSpecialToken(result.accessToken);}catch(err){setError(err instanceof Error?err.message:'Acesso indisponível.');}finally{setSpecialLoading(false);}};
+  const choosePhoto=async(file?:File)=>{if(!file||!specialToken||!user?.canUploadCustomAvatar)return;setError(null);try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw new Error('Selecione PNG, JPEG ou WebP de até 8 MB.');const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Não foi possível processar a imagem.');const side=Math.min(bitmap.width,bitmap.height);ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);bitmap.close();const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>180000)throw new Error('Imagem muito grande.');setCustomPhoto(data);setAvatarId('custom');}catch(err){setError(err instanceof Error?err.message:'Imagem inválida.');}};
+  useEffect(()=>{if(!user?.canUploadCustomAvatar){setSpecialToken('');setCustomPhoto(null);setAvatarId(prev=>prev==='custom'?'':prev);}},[user?.id,user?.canUploadCustomAvatar]);
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [ideasSeed, setIdeasSeed] = useState(0);
   const [ideaPulse, setIdeaPulse] = useState(false);
@@ -488,7 +489,7 @@ export const PlayJoinPage: React.FC = () => {
                 <div className="space-y-3 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
                   <div className="flex gap-4 items-center"><AvatarIllustration avatarId={avatarId} customDataUrl={customPhoto} size={64}/><div><p className="text-sm font-bold">{customPhoto?'Foto personalizada':BAYOM_AVATARS.find(a=>a.id===avatarId)?.name||'Escolha a foto da equipe'}</p><button type="button" className="text-sm font-semibold text-[#235C41] underline" onClick={()=>setAvatarPickerOpen(true)}>Abrir biblioteca Bayom</button></div></div>
                   <AvatarPickerModal open={avatarPickerOpen} selectedId={avatarId} onClose={()=>setAvatarPickerOpen(false)} onSelect={id=>{setAvatarId(id);setCustomPhoto(null);}}/>
-                  {!specialToken?<><button type="button" className="text-xs text-[#235C41] underline" onClick={()=>setSpecialOpen(v=>!v)}>Acesso autorizado a foto personalizada</button>{specialOpen&&<div className="flex flex-wrap gap-2"><input aria-label="Senha da conta autorizada" type="password" autoComplete="current-password" className="border rounded-lg px-2 py-1" value={specialPassword} onChange={e=>setSpecialPassword(e.target.value)}/><button type="button" disabled={specialLoading||!specialPassword} onClick={unlockPhoto} className="rounded-lg bg-[#235C41] text-white px-3 py-1">{specialLoading?'Validando…':'Autenticar'}</button></div>}</>:<label className="block text-sm font-semibold text-[#235C41]">Enviar imagem do dispositivo<input type="file" accept="image/png,image/jpeg,image/webp" className="block w-full mt-2 text-xs" onChange={e=>void choosePhoto(e.target.files?.[0])}/></label>}
+                  {user?.canUploadCustomAvatar && (!specialToken ? <button type="button" disabled={specialLoading} className="text-xs font-semibold text-[#235C41] underline" onClick={unlockPhoto}>{specialLoading?'Validando…':'Ativar foto personalizada'}</button> : <label className="block text-sm font-semibold text-[#235C41]">Enviar imagem do dispositivo<input type="file" accept="image/png,image/jpeg,image/webp" className="block w-full mt-2 text-xs" onChange={e=>void choosePhoto(e.target.files?.[0])}/></label>)}
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
