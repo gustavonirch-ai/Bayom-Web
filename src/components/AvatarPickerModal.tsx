@@ -120,7 +120,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
               Biblioteca de Mascotes Bayom
             </h2>
             <p className="text-xs sm:text-sm text-[#14251E]/70">
-              50 ilustrações originais em 10 espécies · Filtre por animal, estilo, tema ou categoria
+              50 ilustrações originais em 12 espécies · Filtre por animal, estilo, tema ou categoria
             </p>
           </div>
           <button
@@ -263,7 +263,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
                 {previewAvatar.animal} · {previewAvatar.style} · {previewAvatar.theme}
               </p>
               <p className="mt-0.5 text-xs text-[#14251E]/60">
-                {previewAvatar.category} · Expressão {previewAvatar.expression}
+                {previewAvatar.category}
               </p>
 
               {allowCustomUpload && (

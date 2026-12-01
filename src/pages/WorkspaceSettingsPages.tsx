@@ -56,7 +56,7 @@ export const LibraryPage: React.FC = () => {
   return (
     <DashboardLayout
       title="Biblioteca de avatares"
-      subtitle="50 mascotes ilustrados em 10 espécies e 9 estilos autorais do Bayom"
+      subtitle="50 mascotes ilustrados em 12 espécies e 5 temas do Bayom"
     >
       <div className="space-y-6">
         <div className="bg-white rounded-xl border border-[#14251E]/12 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
@@ -151,7 +151,7 @@ export const LibraryPage: React.FC = () => {
               {selected.animal} · {selected.style} · {selected.theme}
             </p>
             <p className="text-xs text-[#14251E]/65">
-              Categoria: {selected.category} · Expressão {selected.expression}
+              Categoria: {selected.category}
             </p>
           </aside>
         </div>

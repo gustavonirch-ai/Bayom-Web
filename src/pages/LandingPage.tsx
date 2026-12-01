@@ -19,17 +19,18 @@ import {
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { PublicLayout } from '../components/PublicLayout';
-import { BAYOM_AVATARS } from '../data/avatars';
+import { AVATAR_ANIMALS, BAYOM_AVATARS } from '../data/avatars';
 import { BAYOM_PLANS } from '../data/plans';
 
 const HERO_IMG = '/src/assets/images/hero_bayom_courtyard_1796134564940.jpg';
 const CLASSROOM_IMG = '/src/assets/images/showcase_classroom_live_1796134565816.jpg';
 const MOBILE_HOST_IMG = '/src/assets/images/showcase_mobile_host_1796134566459.jpg';
-const PODIUM_IMG = '/src/assets/images/showcase_podium_teams_1796134567115.jpg';
+const PODIUM_IMG = '/images/cards/ranking.webp';
 
 const ACTIVITY_FORMATS = [
   {
     name: 'Quiz de múltipla escolha',
+    cover: '/images/cards/quiz.webp',
     desc: 'De 2 a 6 alternativas, temporizador configurável, pontuação e explicação educativa.',
     icon: Target,
   },
@@ -50,6 +51,7 @@ const ACTIVITY_FORMATS = [
   },
   {
     name: 'Pergunta aberta',
+    cover: '/images/cards/respostas.webp',
     desc: 'Respostas textuais breves com curadoria e controle de exibição pelo aplicador.',
     icon: Layers,
   },
@@ -60,6 +62,7 @@ const ACTIVITY_FORMATS = [
   },
   {
     name: 'Slide informativo',
+    cover: '/images/cards/anuncio.webp',
     desc: 'Introduza conceitos, imagens autorizadas e instruções antes dos desafios.',
     icon: Smartphone,
   },
@@ -434,6 +437,7 @@ export const LandingPage: React.FC = () => {
                   key={fmt.name}
                   className="p-5 rounded-xl bg-[#F5F5EB]/60 border border-[#14251E]/10 space-y-2"
                 >
+                  {fmt.cover && <img src={fmt.cover} alt="" loading="lazy" className="w-full aspect-[3/1] object-cover rounded-lg" />}
                   <div className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 text-[#235C41] shrink-0" />
                     <h3 className="font-display text-base font-bold text-[#102E24]">{fmt.name}</h3>
@@ -521,11 +525,11 @@ export const LandingPage: React.FC = () => {
                 50 ilustrações originais para dar identidade a cada equipe
               </h2>
               <p className="text-sm text-[#F5F5EB]/75">
-                Dez espécies em cinco variações visuais cada: esportivo, estratégico, clássico, fantasia, futurista, aventureiro, terror leve escolar, misterioso e divertido.
+                Escolha entre doze animais nos temas Clássicos, Natal, Terror, Esportes e Aventura.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {['Todos', 'Raposa', 'Lobo', 'Leão', 'Coruja', 'Crocodilo'].map((sp) => (
+              {['Todos', ...AVATAR_ANIMALS].map((sp) => (
                 <button
                   key={sp}
                   type="button"
@@ -572,9 +576,9 @@ export const LandingPage: React.FC = () => {
             </p>
             <div className="bg-white rounded-xl border border-[#14251E]/15 divide-y divide-[#14251E]/10">
               {[
-                { pos: 1, name: 'Equipe Coruja Oráculo', av: 'av-42-coruja-2', score: 940, delta: '+2' },
-                { pos: 2, name: 'Equipe Raposa Armadora', av: 'av-01-raposa-1', score: 880, delta: '0' },
-                { pos: 3, name: 'Equipe Lobo Capitão', av: 'av-06-lobo-1', score: 820, delta: '+1' },
+                { pos: 1, name: 'Equipe Coruja Oráculo', av: 'classicos-coruja', score: 940, delta: '+2' },
+                { pos: 2, name: 'Equipe Raposa Armadora', av: 'classicos-raposa', score: 880, delta: '0' },
+                { pos: 3, name: 'Equipe Tigre Capitão', av: 'esportes-tigre', score: 820, delta: '+1' },
               ].map((row) => (
                 <div key={row.pos} className="px-4 py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -598,10 +602,10 @@ export const LandingPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-[#14251E]/15 bg-[#102E24] aspect-[4/3]">
+          <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-[#14251E]/15 bg-[#102E24] aspect-[3/1]">
             <img
               src={PODIUM_IMG}
-              alt="Pódio esportivo ilustrado com estandartes de equipes escolares"
+              alt="Competidor colocando seu robô no pódio"
               className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />
