@@ -160,6 +160,7 @@ export interface LiveSessionPublicState {
     id: string;
     name: string;
     avatarId: string;
+    customAvatarDataUrl?: string | null;
     score: number;
     deltaRank: number;
   }>;

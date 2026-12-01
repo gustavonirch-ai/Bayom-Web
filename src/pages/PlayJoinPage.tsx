@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
+import { AvatarPickerModal } from '../components/AvatarPickerModal';
 import { BrandMark } from '../components/BrandMark';
 import { SoundToggleButton } from '../components/SoundControls';
 import { WaitingRoundVideo } from '../components/WaitingRoundVideo';
@@ -53,20 +54,6 @@ const TEAM_NAME_IDEAS = [
   'Tribo Sabedoria',
 ];
 
-function pickRandomUnusedAvatar(usedIds: string[], excludeCurrentId?: string): string {
-  const usedSet = new Set(usedIds);
-  const available = BAYOM_AVATARS.filter(
-    (a) => !usedSet.has(a.id) && (!excludeCurrentId || a.id !== excludeCurrentId),
-  );
-  const fallbackPool = BAYOM_AVATARS.filter((a) => !usedSet.has(a.id));
-  const pool =
-    available.length > 0
-      ? available
-      : fallbackPool.length > 0
-        ? fallbackPool
-        : BAYOM_AVATARS;
-  return pool[Math.floor(Math.random() * pool.length)]?.id || BAYOM_AVATARS[0].id;
-}
 
 export const PlayJoinPage: React.FC = () => {
   const { pin: paramPin } = useParams<{ pin?: string }>();
@@ -84,8 +71,15 @@ export const PlayJoinPage: React.FC = () => {
   } | null>(null);
 
   const [nickname, setNickname] = useState('');
-  const [avatarId, setAvatarId] = useState(() => pickRandomUnusedAvatar([]));
-  const [shuffleCount, setShuffleCount] = useState(0);
+  const [avatarId,setAvatarId]=useState('');
+  const [avatarPickerOpen,setAvatarPickerOpen]=useState(false);
+  const [customPhoto,setCustomPhoto]=useState<string|null>(null);
+  const [specialToken,setSpecialToken]=useState('');
+  const [specialPassword,setSpecialPassword]=useState('');
+  const [specialOpen,setSpecialOpen]=useState(false);
+  const [specialLoading,setSpecialLoading]=useState(false);
+  const unlockPhoto=async()=>{setSpecialLoading(true);setError(null);try{const result=await apiRequest<{accessToken:string}>('/api/avatar-access',{method:'POST',body:JSON.stringify({password:specialPassword})});setSpecialToken(result.accessToken);}catch(err){setError(err instanceof Error?err.message:'Acesso indisponível.');}finally{setSpecialPassword('');setSpecialLoading(false);}};
+  const choosePhoto=async(file?:File)=>{if(!file||!specialToken)return;setError(null);try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024)throw new Error('Selecione PNG, JPEG ou WebP de até 8 MB.');const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Não foi possível processar a imagem.');const side=Math.min(bitmap.width,bitmap.height);ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);bitmap.close();const data=canvas.toDataURL('image/jpeg',0.78);if(data.length>180000)throw new Error('Imagem muito grande.');setCustomPhoto(data);setAvatarId('custom');}catch(err){setError(err instanceof Error?err.message:'Imagem inválida.');}};
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [ideasSeed, setIdeasSeed] = useState(0);
   const [ideaPulse, setIdeaPulse] = useState(false);
@@ -149,7 +143,7 @@ export const PlayJoinPage: React.FC = () => {
           usedNicknames?: string[];
         }>(`/api/sessions/lookup/${paramPin}`);
         setLookupInfo(info);
-        setAvatarId(pickRandomUnusedAvatar(info.usedAvatarIds || []));
+        setAvatarId(''); setCustomPhoto(null);
 
         if (saved?.participantToken) {
           try {
@@ -224,7 +218,7 @@ export const PlayJoinPage: React.FC = () => {
         usedNicknames?: string[];
       }>(`/api/sessions/lookup/${cleanPin}`);
       setLookupInfo(info);
-      setAvatarId(pickRandomUnusedAvatar(info.usedAvatarIds || []));
+      setAvatarId(''); setCustomPhoto(null);
       navigate(`/jogar/${cleanPin}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'PIN inválido.');
@@ -241,6 +235,7 @@ export const PlayJoinPage: React.FC = () => {
   const handleJoinSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lookupInfo) return;
+    if (!avatarId) {setError('Escolha uma foto na biblioteca.');return;}
     setError(null);
     setLoading(true);
     try {
@@ -256,6 +251,7 @@ export const PlayJoinPage: React.FC = () => {
           pin: lookupInfo.pin,
           nickname: nickname.trim(),
           avatarId,
+          ...(customPhoto ? {customAvatarDataUrl:customPhoto,customAvatarAccessToken:specialToken}:{}),
           teamAction,
           teamCode: teamAction === 'join' ? teamCodeInput.trim().toUpperCase() : undefined,
         }),
@@ -489,61 +485,11 @@ export const PlayJoinPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center gap-4 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
-                  <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={avatarId}
-                        initial={{ opacity: 0, scale: 0.78, rotate: -10 }}
-                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                        exit={{ opacity: 0, scale: 0.8, rotate: 10 }}
-                        transition={BAYOM_SNAPPY_SPRING}
-                      >
-                        <AvatarIllustration avatarId={avatarId} size={64} />
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold text-[#235C41]">
-                      Mascote sorteado aleatoriamente
-                    </p>
-                    <AnimatePresence mode="wait">
-                      <motion.p
-                        key={avatarId}
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.14, ease: BAYOM_EASE }}
-                        className="text-sm font-bold text-[#102E24] truncate"
-                      >
-                        {BAYOM_AVATARS.find((a) => a.id === avatarId)?.name}
-                      </motion.p>
-                    </AnimatePresence>
-                    <p className="text-[11px] text-[#14251E]/65">
-                      Exclusivo no grupo · Biblioteca oficial Bayom
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShuffleCount((c) => c + 1);
-                        setAvatarId((prev) =>
-                          pickRandomUnusedAvatar(lookupInfo.usedAvatarIds || [], prev),
-                        );
-                      }}
-                      className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#235C41] hover:underline cursor-pointer"
-                    >
-                      <motion.span
-                        animate={{ rotate: shuffleCount * 180 }}
-                        transition={BAYOM_SNAPPY_SPRING}
-                        className="inline-flex"
-                      >
-                        <Shuffle className="w-3.5 h-3.5" />
-                      </motion.span>
-                      Sortear outro mascote
-                    </button>
-                  </div>
+                <div className="space-y-3 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
+                  <div className="flex gap-4 items-center"><AvatarIllustration avatarId={avatarId} customDataUrl={customPhoto} size={64}/><div><p className="text-sm font-bold">{customPhoto?'Foto personalizada':BAYOM_AVATARS.find(a=>a.id===avatarId)?.name||'Escolha a foto da equipe'}</p><button type="button" className="text-sm font-semibold text-[#235C41] underline" onClick={()=>setAvatarPickerOpen(true)}>Abrir biblioteca Bayom</button></div></div>
+                  <AvatarPickerModal open={avatarPickerOpen} selectedId={avatarId} onClose={()=>setAvatarPickerOpen(false)} onSelect={id=>{setAvatarId(id);setCustomPhoto(null);}}/>
+                  {!specialToken?<><button type="button" className="text-xs text-[#235C41] underline" onClick={()=>setSpecialOpen(v=>!v)}>Acesso autorizado a foto personalizada</button>{specialOpen&&<div className="flex flex-wrap gap-2"><input aria-label="Senha da conta autorizada" type="password" autoComplete="current-password" className="border rounded-lg px-2 py-1" value={specialPassword} onChange={e=>setSpecialPassword(e.target.value)}/><button type="button" disabled={specialLoading||!specialPassword} onClick={unlockPhoto} className="rounded-lg bg-[#235C41] text-white px-3 py-1">{specialLoading?'Validando…':'Autenticar'}</button></div>}</>:<label className="block text-sm font-semibold text-[#235C41]">Enviar imagem do dispositivo<input type="file" accept="image/png,image/jpeg,image/webp" className="block w-full mt-2 text-xs" onChange={e=>void choosePhoto(e.target.files?.[0])}/></label>}
                 </div>
-
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label htmlFor="nickname-input" className="block text-sm font-semibold text-[#14251E]">
@@ -759,7 +705,7 @@ export const PlayJoinPage: React.FC = () => {
       <header className="px-3 sm:px-6 pt-3">
         <div className="max-w-2xl mx-auto px-3.5 py-2 rounded-full bg-white/92 backdrop-blur-xl border border-white shadow-md flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            {me && <AvatarIllustration avatarId={me.avatarId} size={34} />}
+            {me && <AvatarIllustration avatarId={me.avatarId} customDataUrl={me.customAvatarDataUrl} size={34} />}
             <div className="min-w-0">
               <p className="text-sm font-bold text-[#102E24] truncate">
                 {me?.nickname || nickname}
@@ -805,7 +751,7 @@ export const PlayJoinPage: React.FC = () => {
             className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 text-center space-y-5"
           >
             <div className="inline-flex p-3 rounded-2xl bg-[#F5F5EB]">
-              <AvatarIllustration avatarId={me?.avatarId || avatarId} size={96} />
+              <AvatarIllustration avatarId={me?.avatarId || avatarId} customDataUrl={me?.customAvatarDataUrl || customPhoto} size={96} />
             </div>
             <div>
               <p className="text-xs font-semibold text-[#235C41]">Você está na sala de espera</p>
@@ -1205,7 +1151,7 @@ export const PlayJoinPage: React.FC = () => {
                       <span className="font-mono font-bold text-sm w-6 text-[#235C41]">
                         #{entry.rank}
                       </span>
-                      <AvatarIllustration avatarId={entry.avatarId} size={36} />
+                      <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={36} />
                       <span className="font-semibold text-sm truncate">{entry.name}</span>
                     </div>
                     <span className="font-mono tabular-nums font-bold text-sm text-[#102E24]">

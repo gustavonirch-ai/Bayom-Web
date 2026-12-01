@@ -262,7 +262,7 @@ export const HostPresentPage: React.FC = () => {
                       className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white/5 border border-white/10"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <AvatarIllustration avatarId={p.avatarId} size={40} />
+                        <AvatarIllustration avatarId={p.avatarId} customDataUrl={p.customAvatarDataUrl} size={40} />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-white truncate">{p.nickname}</p>
                           <p className="text-[11px] text-[#C5E5A0]">
@@ -491,7 +491,7 @@ export const HostPresentPage: React.FC = () => {
                             {entry.rank}º lugar
                           </p>
                           <div className="my-3 flex justify-center">
-                            <AvatarIllustration avatarId={entry.avatarId} size={isFirst ? 80 : 64} />
+                            <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={isFirst ? 80 : 64} />
                           </div>
                           <p className="font-display font-bold text-base truncate">{entry.name}</p>
                           <p className="font-mono tabular-nums font-extrabold text-lg mt-1">
@@ -510,7 +510,7 @@ export const HostPresentPage: React.FC = () => {
                         <span className="font-mono font-bold text-sm w-6 text-[#235C41]">
                           #{entry.rank}
                         </span>
-                        <AvatarIllustration avatarId={entry.avatarId} size={36} />
+                        <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={36} />
                         <span className="font-semibold text-sm truncate">{entry.name}</span>
                       </div>
                       <div className="flex items-center gap-4 font-mono tabular-nums text-xs">

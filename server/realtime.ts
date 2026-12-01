@@ -243,7 +243,7 @@ export function buildPublicSessionState(sessionId: string): LiveSessionPublicSta
     if (compMode === 'multidevice_team') {
       const teamMap = new Map<
         string,
-        { id: string; name: string; avatarId: string; score: number; memberCount: number }
+        { id: string; name: string; avatarId: string; customAvatarDataUrl?: string | null; score: number; memberCount: number }
       >();
       for (const p of participants) {
         const key = p.teamId || p.id;
@@ -253,6 +253,7 @@ export function buildPublicSessionState(sessionId: string): LiveSessionPublicSta
             id: key,
             name: p.teamName || p.nickname,
             avatarId: p.avatarId,
+            customAvatarDataUrl: p.customAvatarDataUrl,
             score: p.score,
             memberCount: 1,
           });
@@ -274,6 +275,7 @@ export function buildPublicSessionState(sessionId: string): LiveSessionPublicSta
           id: t.id,
           name: `${t.name} (${t.memberCount})`,
           avatarId: t.avatarId,
+          customAvatarDataUrl: t.customAvatarDataUrl,
           score: Math.round(t.score / t.memberCount),
           deltaRank: typeof prev === 'number' ? prev - rank : 0,
         };
@@ -290,6 +292,7 @@ export function buildPublicSessionState(sessionId: string): LiveSessionPublicSta
           id: p.id,
           name: p.nickname,
           avatarId: p.avatarId,
+            customAvatarDataUrl: p.customAvatarDataUrl,
           score: p.score,
           deltaRank: typeof prev === 'number' ? prev - rank : 0,
         };

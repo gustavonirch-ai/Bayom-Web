@@ -1,0 +1,7 @@
+// Only a verified identity with a server-managed grant can upload custom avatars.
+export async function canUploadCustomAvatar(accessToken:string):Promise<boolean>{
+ const url=process.env.SUPABASE_URL?.replace(/\/$/,'');const key=process.env.SUPABASE_PUBLISHABLE_KEY;
+ if(!url||!key||!accessToken)return false;
+ try{const headers={apikey:key,Authorization:`Bearer ${accessToken}`};const user=await fetch(`${url}/auth/v1/user`,{headers,signal:AbortSignal.timeout(5000)});if(!user.ok)return false;const identity=await user.json();if(!identity.email_confirmed_at||identity.email?.toLowerCase()!==process.env.BAYOM_CUSTOM_AVATAR_EMAIL?.toLowerCase())return false;const grant=await fetch(`${url}/rest/v1/bayom_custom_avatar_permissions?select=user_id&user_id=eq.${encodeURIComponent(identity.id)}`,{headers,signal:AbortSignal.timeout(5000)});if(!grant.ok)return false;const rows=await grant.json();return Array.isArray(rows)&&rows.some(r=>r.user_id===identity.id);}catch{return false;}
+}
+export function validCustomAvatar(data:string):boolean{const m=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);if(!m||data.length>180000)return false;const b=Buffer.from(m[2],'base64');if(b.length<12||b.length>128000)return false;return m[1]==='png'?b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):m[1]==='jpeg'?b[0]===255&&b[1]===216&&b[2]===255:b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';}

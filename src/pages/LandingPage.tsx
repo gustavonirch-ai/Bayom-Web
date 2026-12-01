@@ -32,7 +32,7 @@ import {
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { BrandWordmark } from '../components/BrandMark';
 import { PublicLayout } from '../components/PublicLayout';
-import { AVATAR_POSES, BAYOM_AVATARS } from '../data/avatars';
+import { BAYOM_AVATARS } from '../data/avatars';
 import { useAuth } from '../contexts/AuthContext';
 import { playCorrect, playWrong } from '../lib/sound';
 
@@ -205,20 +205,7 @@ export const LandingPage: React.FC = () => {
 
   const showcasedAvatars =
     showcaseFilter === 'Todos'
-      ? [
-          'av-51-dinossauro-1',
-          'av-52-dinossauro-2',
-          'av-53-dinossauro-3',
-          'av-54-dinossauro-4',
-          'av-56-pato-1',
-          'av-02-raposa-2',
-          'av-07-lobo-2',
-          'av-28-panda-3',
-          'av-38-coelho-3',
-          'av-44-coruja-4',
-        ]
-          .map((id) => BAYOM_AVATARS.find((a) => a.id === id))
-          .filter((a): a is NonNullable<typeof a> => Boolean(a))
+      ? BAYOM_AVATARS.slice(0,10)
       : BAYOM_AVATARS.filter(
           (a) => a.animal === showcaseFilter || a.theme === showcaseFilter,
         ).slice(0, 10);
@@ -1116,7 +1103,7 @@ export const LandingPage: React.FC = () => {
           <motion.div layout className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
             <AnimatePresence mode="popLayout">
               {showcasedAvatars.map((av) => {
-                const poseLabel = AVATAR_POSES.find((p) => p.id === av.pose)?.label || av.pose;
+                const poseLabel = av.theme;
                 return (
                   <motion.div
                     layout

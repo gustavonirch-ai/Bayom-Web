@@ -7,6 +7,7 @@ import express from 'express';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { BAYOM_AVATARS } from './src/data/avatars.ts';
+import {canUploadCustomAvatar,validCustomAvatar} from './server/supabaseAvatar.ts';
 import { getPlanDefinition } from './src/data/plans.ts';
 import { BAYOM_TEMPLATES } from './src/data/templates.ts';
 import {
@@ -1138,14 +1139,24 @@ export function createBayomServer() {
     });
   });
 
-  app.post('/api/sessions/join', joinLimiter, (req, res) => {
+  app.post('/api/avatar-access',createRateLimiter(5,60000),async(req,res)=>{
+    const url=process.env.SUPABASE_URL?.replace(/\/$/,'');const key=process.env.SUPABASE_PUBLISHABLE_KEY;const email=process.env.BAYOM_CUSTOM_AVATAR_EMAIL;
+    if(!url||!key||!email){res.status(503).json({error:'Autenticação especial não configurada.'});return;}
+    if(typeof req.body?.password!=='string'||req.body.password.length>100){res.status(400).json({error:'Dados inválidos.'});return;}
+    try{const response=await fetch(`${url}/auth/v1/token?grant_type=password`,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,password:req.body.password}),signal:AbortSignal.timeout(5000)});const result=await response.json();if(!response.ok||!result.access_token||!(await canUploadCustomAvatar(result.access_token))){res.status(403).json({error:'Acesso não autorizado.'});return;}res.setHeader('Cache-Control','no-store');res.json({accessToken:result.access_token});}catch{res.status(503).json({error:'Autenticação indisponível.'});}
+  });
+  app.post('/api/sessions/join', joinLimiter, async (req, res) => {
     const parsed = joinSessionSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados inválidos.' });
       return;
     }
 
-    const { pin, nickname, avatarId, teamCode, teamAction, participantToken } = parsed.data;
+    const { pin,nickname,avatarId,teamCode,teamAction,participantToken,customAvatarDataUrl,customAvatarAccessToken }=parsed.data;
+    const custom=avatarId==='custom';
+    if(custom||customAvatarDataUrl||customAvatarAccessToken){
+      if(!custom||!customAvatarDataUrl||!validCustomAvatar(customAvatarDataUrl)||!customAvatarAccessToken||!(await canUploadCustomAvatar(customAvatarAccessToken))){res.status(403).json({error:'Foto personalizada não autorizada.'});return;}
+    }
     if (pin === DEMO_PIN) {
       ensureDemoLiveSession({ resetIfFinished: true });
     }
@@ -1280,34 +1291,10 @@ export function createBayomServer() {
         }
       }
 
-      const sessionAvatarRows = db
-        .prepare(`SELECT avatar_id, team_id FROM session_participants WHERE session_id = ?`)
-        .all(sessionId) as Array<{ avatar_id: string; team_id: string | null }>;
-      const usedSessionAvatars = new Set(sessionAvatarRows.map((r) => String(r.avatar_id)));
-      const usedTeamAvatars = new Set(
-        resolvedTeamId
-          ? sessionAvatarRows
-              .filter((r) => r.team_id === resolvedTeamId)
-              .map((r) => String(r.avatar_id))
-          : [],
-      );
-
-      const validAvatarIds = new Set(BAYOM_AVATARS.map((a) => a.id));
-      const requestedValidAndUnused =
-        Boolean(avatarId) && validAvatarIds.has(avatarId) && !usedSessionAvatars.has(avatarId);
-
-      let finalAvatarId = avatarId;
-      if (!requestedValidAndUnused) {
-        const sessionUnused = BAYOM_AVATARS.filter((a) => !usedSessionAvatars.has(a.id));
-        const groupUnused = BAYOM_AVATARS.filter((a) => !usedTeamAvatars.has(a.id));
-        const pool =
-          sessionUnused.length > 0
-            ? sessionUnused
-            : groupUnused.length > 0
-              ? groupUnused
-              : BAYOM_AVATARS;
-        finalAvatarId = pool[crypto.randomInt(0, pool.length)].id;
+      if(!custom&&!BAYOM_AVATARS.some(a=>a.id===avatarId)){
+        db.exec('ROLLBACK');res.status(400).json({error:'Escolha um avatar da biblioteca Bayom.'});return;
       }
+      const finalAvatarId=custom?`custom-${crypto.randomUUID()}`:avatarId;
 
       const participantId = `prt_${crypto.randomUUID().replace(/-/g, '')}`;
       const newToken = generateOpaqueToken(24);
@@ -1315,14 +1302,15 @@ export function createBayomServer() {
 
       db.prepare(
         `INSERT INTO session_participants
-         (id, session_id, token, nickname, avatar_id, team_id, team_name, team_code, score, streak, connected, joined_at, last_seen_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?)`,
+         (id, session_id, token, nickname, avatar_id, custom_avatar_data_url, team_id, team_name, team_code, score, streak, connected, joined_at, last_seen_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?)`,
       ).run(
         participantId,
         sessionId,
         newToken,
         cleanNickname,
         finalAvatarId,
+        custom ? customAvatarDataUrl : null,
         resolvedTeamId,
         resolvedTeamName,
         resolvedTeamCode,

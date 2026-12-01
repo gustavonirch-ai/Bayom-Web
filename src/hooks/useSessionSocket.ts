@@ -92,7 +92,8 @@ export function useSessionSocket(params: {
     };
 
     fetchSnapshot();
-    connect();
+    if (import.meta.env.VITE_BAYOM_POLL_ONLY !== 'true') connect();
+    else setConnectionState('connected');
 
     // Resilient sync poll ensures real-time transitions even if iframe proxy drops WebSockets
     const syncPoll = window.setInterval(() => {

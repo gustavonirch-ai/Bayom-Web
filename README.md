@@ -46,3 +46,5 @@ Consulte `.env.example` para todas as chaves opcionais e obrigatórias (`GEMINI_
 - `docs/SECURITY_CHECKLIST.md` — Controles implementados e recomendações de produção
 - `docs/BACKUP.md` — Rotina de backup e restauração do banco SQLite
 - `CHANGELOG.md` — Registro inicial de versão
+
+- [Configuração Vercel/Supabase e limitações atuais](docs/DEPLOY_VERCEL.md)

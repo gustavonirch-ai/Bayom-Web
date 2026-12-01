@@ -25,25 +25,25 @@ const DEMO_BOTS: DemoBot[] = [
     id: 'prt_demo_v2_bot_1',
     token: 'tok_demo_v2_bot_1',
     nickname: 'Equipe Rex',
-    avatarId: 'av-51-dinossauro-1',
+    avatarId: 'aventura-coala',
   },
   {
     id: 'prt_demo_v2_bot_2',
     token: 'tok_demo_v2_bot_2',
     nickname: 'Equipe Pato',
-    avatarId: 'av-56-pato-1',
+    avatarId: 'classicos-pato',
   },
   {
     id: 'prt_demo_v2_bot_3',
     token: 'tok_demo_v2_bot_3',
     nickname: 'Equipe Raposa',
-    avatarId: 'av-02-raposa-2',
+    avatarId: 'classicos-raposa',
   },
   {
     id: 'prt_demo_v2_bot_4',
     token: 'tok_demo_v2_bot_4',
     nickname: 'Equipe Coruja',
-    avatarId: 'av-44-coruja-4',
+    avatarId: 'classicos-coruja',
   },
 ];
 

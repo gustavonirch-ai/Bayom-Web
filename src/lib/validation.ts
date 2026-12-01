@@ -118,6 +118,8 @@ export const joinSessionSchema = z.object({
     .min(2, 'O nome da equipe precisa ter pelo menos 2 caracteres.')
     .max(28, 'O nome pode ter no máximo 28 caracteres.'),
   avatarId: z.string().max(64).optional().default(''),
+  customAvatarDataUrl: z.string().max(180000).optional(),
+  customAvatarAccessToken: z.string().max(10000).optional(),
   teamCode: z
     .string()
     .trim()
