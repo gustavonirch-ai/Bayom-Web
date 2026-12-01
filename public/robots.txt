@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /planos
+Allow: /recursos
+Allow: /escolas
+Allow: /jogar
+Allow: /privacidade
+Allow: /termos
+Allow: /ajuda
+Disallow: /app
+Disallow: /app/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+
+Sitemap: https://bayom.site/sitemap.xml
