@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BAYOM_EASE, BAYOM_SPRING } from '../components/MotionPrimitives';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { BrandMark } from '../components/BrandMark';
+import { SoundToggleButton } from '../components/SoundControls';
 import { useSessionSocket } from '../hooks/useSessionSocket';
 import { getInMemoryAuthToken, apiRequest } from '../lib/api';
 import type { LiveSessionPublicState, Slide } from '../types/bayom';
@@ -130,7 +132,7 @@ export const HostPresentPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#102E24] text-[#F5F5EB] flex flex-col">
       {/* Top Bar */}
-      <header className="px-4 sm:px-6 py-3 bg-[#14251E] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+      <header className="px-4 sm:px-6 py-3 bayom-glass-dark border-b border-white/15 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/app/sessoes"
@@ -152,6 +154,7 @@ export const HostPresentPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <SoundToggleButton variant="light" className="w-8 h-8" />
           <button
             type="button"
             onClick={() => sendControl('toggle_lock')}
@@ -179,10 +182,18 @@ export const HostPresentPage: React.FC = () => {
 
       {/* Main Stage */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-center">
-        {/* LOBBY VIEW */}
-        {state.status === 'lobby' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-5 bg-white text-[#14251E] rounded-2xl p-6 space-y-5">
+        <AnimatePresence mode="wait">
+          {/* LOBBY VIEW */}
+          {state.status === 'lobby' && (
+            <motion.div
+              key="stage-lobby"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: BAYOM_EASE }}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+            >
+            <div className="lg:col-span-5 bayom-glass text-[#14251E] rounded-3xl p-6 space-y-5">
               <div>
                 <p className="text-xs font-semibold text-[#235C41]">Acesse pelo celular em</p>
                 <p className="font-mono text-sm font-bold text-[#102E24] break-all mt-0.5">
@@ -190,7 +201,7 @@ export const HostPresentPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10 text-center">
+              <div className="p-4 rounded-2xl bg-white/80 border border-white text-center">
                 <p className="text-xs font-semibold text-[#14251E]/70">PIN de entrada</p>
                 <p className="font-mono text-4xl sm:text-5xl font-extrabold tracking-[0.18em] text-[#102E24] mt-1 tabular-nums">
                   {state.pin}
@@ -202,7 +213,7 @@ export const HostPresentPage: React.FC = () => {
                   <img
                     src={qrDataUrl}
                     alt={`QR Code para entrar na sala ${state.pin}`}
-                    className="w-48 h-48 rounded-xl border border-[#14251E]/10"
+                    className="w-48 h-48 rounded-2xl border border-white shadow-sm"
                   />
                 </div>
               )}
@@ -211,7 +222,7 @@ export const HostPresentPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-[#14251E]/20 text-xs font-semibold hover:bg-[#F5F5EB] cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-white/80 border border-[#14251E]/15 text-xs font-semibold hover:bg-white cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   {copied ? 'Link copiado' : 'Copiar link'}
@@ -220,7 +231,7 @@ export const HostPresentPage: React.FC = () => {
                   type="button"
                   onClick={() => sendControl('start')}
                   disabled={state.participants.length === 0 && false}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-[#235C41] text-white text-xs font-bold hover:bg-[#102E24] cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-[#235C41] text-white text-xs font-bold hover:bg-[#102E24] cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
                   Iniciar atividade
@@ -228,7 +239,7 @@ export const HostPresentPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-7 bg-[#14251E] rounded-2xl border border-white/10 p-6 space-y-4">
+            <div className="lg:col-span-7 bayom-glass-dark rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
                   <Users className="w-5 h-5 text-[#C5E5A0]" />
@@ -273,34 +284,45 @@ export const HostPresentPage: React.FC = () => {
                 </div>
               )}
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
 
-        {/* COUNTDOWN */}
-        {state.status === 'countdown' && (
-          <div className="text-center space-y-6 py-16">
-            <p className="text-sm font-semibold text-[#C5E5A0]">
-              Slide {state.currentSlideIndex + 1} de {state.totalSlides}
-            </p>
-            <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-white">
-              {activeSlide?.title}
-            </h2>
-            <button
-              type="button"
-              onClick={() => sendControl('skip_countdown')}
-              className="px-5 py-2.5 rounded-lg bg-[#C5E5A0] text-[#102E24] font-bold text-sm"
+          {/* COUNTDOWN BETWEEN ROUNDS */}
+          {state.status === 'countdown' && (
+            <motion.div
+              key={`stage-countdown-${state.sessionId}-${state.currentSlideIndex}`}
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.02 }}
+              transition={{ duration: 0.22, ease: BAYOM_EASE }}
+              className="text-center space-y-5 py-6"
             >
-              Abrir agora
-            </button>
-          </div>
-        )}
+              <p className="font-display text-2xl font-bold text-white">
+                Abrindo próxima pergunta...
+              </p>
+              <button
+                type="button"
+                onClick={() => sendControl('skip_countdown')}
+                className="px-6 py-3 rounded-full bg-[#C5E5A0] text-[#090D0B] font-bold text-sm shadow-xl hover:bg-white cursor-pointer active:scale-95 transition-all"
+              >
+                Abrir agora
+              </button>
+            </motion.div>
+          )}
 
-        {/* QUESTION / PAUSED / REVEAL */}
-        {(state.status === 'question' ||
-          state.status === 'paused' ||
-          state.status === 'reveal') &&
-          activeSlide && (
-            <div className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-6">
+          {/* QUESTION / PAUSED / REVEAL */}
+          {(state.status === 'question' ||
+            state.status === 'paused' ||
+            state.status === 'reveal') &&
+            activeSlide && (
+              <motion.div
+                key={`stage-question-${state.currentSlideIndex}-${state.status}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2, ease: BAYOM_EASE }}
+                className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-6"
+              >
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#14251E]/10">
                 <span className="text-xs font-semibold text-[#235C41]">
                   Slide {state.currentSlideIndex + 1} de {state.totalSlides} ·{' '}
@@ -414,12 +436,19 @@ export const HostPresentPage: React.FC = () => {
                     {state.revealData?.explanation || hostFullSlide?.explanation}
                   </div>
                 )}
-            </div>
-          )}
+              </motion.div>
+            )}
 
-        {/* LEADERBOARD / FINISHED PODIUM */}
-        {(state.status === 'leaderboard' || state.status === 'finished') && (
-          <div className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-6">
+          {/* LEADERBOARD / FINISHED PODIUM */}
+          {(state.status === 'leaderboard' || state.status === 'finished') && (
+            <motion.div
+              key={`stage-board-${state.status}-${state.currentSlideIndex}`}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.24, ease: BAYOM_EASE }}
+              className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-6"
+            >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Trophy className="w-6 h-6 text-[#235C41]" />
@@ -447,8 +476,11 @@ export const HostPresentPage: React.FC = () => {
                       if (!entry) return <div key={idx} className="hidden sm:block" />;
                       const isFirst = idx === 0;
                       return (
-                        <div
+                        <motion.div
                           key={entry.id}
+                          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ ...BAYOM_SPRING, delay: isFirst ? 0.14 : idx === 1 ? 0.06 : 0.22 }}
                           className={`rounded-2xl p-5 text-center border ${
                             isFirst
                               ? 'bg-[#102E24] text-white border-[#102E24] sm:py-8'
@@ -465,7 +497,7 @@ export const HostPresentPage: React.FC = () => {
                           <p className="font-mono tabular-nums font-extrabold text-lg mt-1">
                             {entry.score} pts
                           </p>
-                        </div>
+                        </motion.div>
                       );
                     })}
                   </div>
@@ -498,13 +530,14 @@ export const HostPresentPage: React.FC = () => {
                 Atividade conduzida em modo colaborativo sem ranking competitivo.
               </p>
             )}
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
-      {/* Bottom Host Mobile-Friendly Control Dock */}
+      {/* Bottom Host Mobile-Friendly Floating Glass Control Dock */}
       {state.status !== 'lobby' && state.status !== 'finished' && (
-        <footer className="sticky bottom-0 z-30 bg-[#14251E] border-t border-white/10 px-4 py-3">
+        <footer className="sticky bottom-3 z-30 mx-3 sm:mx-6 mb-3 rounded-2xl bayom-glass-dark px-4 py-3">
           <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {state.status === 'question' && (

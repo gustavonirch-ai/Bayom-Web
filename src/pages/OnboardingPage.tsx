@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { ArrowRight, BookOpen, FilePlus2 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
+import { BAYOM_EASE } from '../components/MotionPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { BAYOM_TEMPLATES } from '../data/templates';
 import { apiRequest } from '../lib/api';
@@ -60,7 +62,12 @@ export const OnboardingPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-7">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: BAYOM_EASE }}
+          className="bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-7"
+        >
           <div>
             <p className="text-xs font-semibold text-[#235C41]">Configuração inicial</p>
             <h1 className="mt-1 font-display text-2xl font-extrabold text-[#102E24]">
@@ -162,7 +169,7 @@ export const OnboardingPage: React.FC = () => {
             Ir para visão geral do painel
             <ArrowRight className="w-4 h-4" />
           </button>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

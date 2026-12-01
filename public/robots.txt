@@ -12,5 +12,3 @@ Disallow: /app/
 Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
-
-Sitemap: https://bayom.site/sitemap.xml

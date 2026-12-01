@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Building2,
-  Check,
-  CreditCard,
-  ExternalLink,
   KeyRound,
   MailCheck,
   Search,
@@ -14,30 +12,33 @@ import {
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { BAYOM_EASE, BAYOM_SPRING } from '../components/MotionPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import {
   AVATAR_ANIMALS,
   AVATAR_CATEGORIES,
+  AVATAR_POSES,
   AVATAR_STYLES,
   AVATAR_THEMES,
   BAYOM_AVATARS,
   type AnimalSpecies,
   type AvatarCategory,
+  type AvatarPose,
   type AvatarStyle,
   type AvatarTheme,
   type BayomAvatar,
 } from '../data/avatars';
-import { BAYOM_PLANS } from '../data/plans';
 import { apiRequest } from '../lib/api';
-import type { Organization, PlanDefinition, UserProfile } from '../types/bayom';
+import type { Organization, UserProfile } from '../types/bayom';
 
 export const LibraryPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [animal, setAnimal] = useState<AnimalSpecies | 'Todos'>('Todos');
   const [style, setStyle] = useState<AvatarStyle | 'Todos'>('Todos');
   const [theme, setTheme] = useState<AvatarTheme | 'Todos'>('Todos');
+  const [pose, setPose] = useState<AvatarPose | 'Todas'>('Todas');
   const [category, setCategory] = useState<AvatarCategory | 'Todas'>('Todas');
-  const [selected, setSelected] = useState<BayomAvatar>(BAYOM_AVATARS[0]);
+  const [selected, setSelected] = useState<BayomAvatar>(BAYOM_AVATARS[50] || BAYOM_AVATARS[0]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -45,21 +46,27 @@ export const LibraryPage: React.FC = () => {
       if (animal !== 'Todos' && av.animal !== animal) return false;
       if (style !== 'Todos' && av.style !== style) return false;
       if (theme !== 'Todos' && av.theme !== theme) return false;
+      if (pose !== 'Todas' && av.pose !== pose) return false;
       if (category !== 'Todas' && av.category !== category) return false;
-      if (q && !av.name.toLowerCase().includes(q) && !av.style.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !av.name.toLowerCase().includes(q) &&
+        !av.style.toLowerCase().includes(q) &&
+        !av.theme.toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
     });
-  }, [search, animal, style, theme, category]);
+  }, [search, animal, style, theme, pose, category]);
 
   return (
     <DashboardLayout
       title="Biblioteca de avatares"
-      subtitle="50 mascotes ilustrados em 12 espécies e 5 temas do Bayom"
+      subtitle="60 mascotes ilustrados em estilo cartum com poses, 12 espécies e temas como Natal, Terror e Espacial"
     >
       <div className="space-y-6">
-        <div className="bg-white rounded-xl border border-[#14251E]/12 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="bg-white rounded-xl border border-[#14251E]/12 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           <div className="relative">
             <Search className="w-4 h-4 text-[#14251E]/50 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -83,18 +90,6 @@ export const LibraryPage: React.FC = () => {
             ))}
           </select>
           <select
-            value={style}
-            onChange={(e) => setStyle(e.target.value as AvatarStyle | 'Todos')}
-            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
-          >
-            <option value="Todos">Todos os estilos</option>
-            {AVATAR_STYLES.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </select>
-          <select
             value={theme}
             onChange={(e) => setTheme(e.target.value as AvatarTheme | 'Todos')}
             className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
@@ -107,11 +102,35 @@ export const LibraryPage: React.FC = () => {
             ))}
           </select>
           <select
+            value={pose}
+            onChange={(e) => setPose(e.target.value as AvatarPose | 'Todas')}
+            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
+          >
+            <option value="Todas">Todas as poses</option>
+            {AVATAR_POSES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={style}
+            onChange={(e) => setStyle(e.target.value as AvatarStyle | 'Todos')}
+            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
+          >
+            <option value="Todos">Todos os estilos</option>
+            {AVATAR_STYLES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+          <select
             value={category}
             onChange={(e) => setCategory(e.target.value as AvatarCategory | 'Todas')}
             className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
           >
-            <option value="Todas">Todas as categorias</option>
+            <option value="Todas">Todas categorias</option>
             {AVATAR_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -137,22 +156,36 @@ export const LibraryPage: React.FC = () => {
                 <span className="mt-2 text-xs font-bold text-[#102E24] line-clamp-1">
                   {av.name}
                 </span>
-                <span className="text-[11px] text-[#14251E]/60">{av.style}</span>
+                <span className="text-[11px] text-[#14251E]/60">
+                  {av.theme} · {AVATAR_POSES.find((p) => p.id === av.pose)?.label || av.pose}
+                </span>
               </button>
             ))}
           </div>
 
           <aside className="lg:col-span-4 bg-white rounded-xl border border-[#14251E]/12 p-6 text-center space-y-3 lg:sticky lg:top-24">
-            <div className="p-5 rounded-xl bg-[#F5F5EB] inline-block">
-              <AvatarIllustration avatarId={selected.id} size={156} />
-            </div>
-            <h2 className="font-display text-xl font-bold text-[#102E24]">{selected.name}</h2>
-            <p className="text-xs text-[#14251E]/75">
-              {selected.animal} · {selected.style} · {selected.theme}
-            </p>
-            <p className="text-xs text-[#14251E]/65">
-              Categoria: {selected.category}
-            </p>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selected.id}
+                initial={{ opacity: 0, scale: 0.92, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: -4 }}
+                transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                className="space-y-3"
+              >
+                <div className="p-5 rounded-xl bg-[#F5F5EB] inline-block">
+                  <AvatarIllustration avatarId={selected.id} size={156} />
+                </div>
+                <h2 className="font-display text-xl font-bold text-[#102E24]">{selected.name}</h2>
+                <p className="text-xs text-[#14251E]/75">
+                  {selected.animal} · {selected.style} · Tema {selected.theme}
+                </p>
+                <p className="text-xs text-[#14251E]/65">
+                  Pose: {AVATAR_POSES.find((p) => p.id === selected.pose)?.label || selected.pose} · Expressão{' '}
+                  {selected.expression}
+                </p>
+              </motion.div>
+            </AnimatePresence>
           </aside>
         </div>
       </div>
@@ -364,195 +397,6 @@ export const SchoolPage: React.FC = () => {
             </div>
           </>
         )}
-      </div>
-    </DashboardLayout>
-  );
-};
-
-interface BillingStatusResponse {
-  stripeConfigured: boolean;
-  priceProConfigured: boolean;
-  priceEscolaConfigured: boolean;
-  webhookConfigured: boolean;
-  currentPlan: PlanDefinition;
-  subscriptions: Array<{
-    id: string;
-    plan_id: string;
-    status: string;
-    created_at: string;
-  }>;
-}
-
-export const SubscriptionPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const [billing, setBilling] = useState<BillingStatusResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [processing, setProcessing] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiRequest<BillingStatusResponse>('/api/billing/status')
-      .then(setBilling)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Erro ao carregar assinatura.'));
-  }, []);
-
-  const handleCheckout = async (planId: 'pro' | 'escola') => {
-    setError(null);
-    setProcessing(planId);
-    try {
-      const res = await apiRequest<{ url: string }>('/api/billing/checkout', {
-        method: 'POST',
-        body: JSON.stringify({ planId }),
-      });
-      if (res.url) window.location.assign(res.url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível iniciar o checkout.');
-    } finally {
-      setProcessing(null);
-    }
-  };
-
-  const handlePortal = async () => {
-    setError(null);
-    setProcessing('portal');
-    try {
-      const res = await apiRequest<{ url: string }>('/api/billing/portal', { method: 'POST' });
-      if (res.url) window.location.assign(res.url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível abrir o portal.');
-    } finally {
-      setProcessing(null);
-    }
-  };
-
-  const statusParam = searchParams.get('status');
-
-  return (
-    <DashboardLayout
-      title="Assinatura e planos"
-      subtitle="Gerencie seu plano comercial, limites de uso e faturamento"
-    >
-      <div className="space-y-6">
-        {statusParam === 'sucesso' && (
-          <div className="p-4 rounded-xl bg-[#C5E5A0]/40 border border-[#235C41]/25 text-sm text-[#102E24]">
-            Checkout concluído. A atualização do plano é confirmada após o webhook oficial do provedor de pagamentos.
-          </div>
-        )}
-        {statusParam === 'cancelado' && (
-          <div className="p-4 rounded-xl bg-white border border-[#14251E]/20 text-sm text-[#14251E]">
-            Operação de checkout cancelada. Nenhuma cobrança foi realizada.
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
-            {error}
-          </div>
-        )}
-
-        {billing && (
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold text-[#235C41]">Plano atual</p>
-              <h2 className="font-display text-2xl font-bold text-[#102E24]">
-                {billing.currentPlan.name} · {billing.currentPlan.priceLabel}
-              </h2>
-              <p className="mt-1 text-xs font-mono text-[#14251E]/70">
-                {billing.currentPlan.maxActiveActivities} atividades ativas ·{' '}
-                {billing.currentPlan.maxTeamsPerSession} equipes/sala ·{' '}
-                {billing.currentPlan.aiMonthlyLimit} gerações IA/mês
-              </p>
-            </div>
-            {billing.subscriptions.length > 0 && (
-              <button
-                type="button"
-                onClick={handlePortal}
-                disabled={processing === 'portal'}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#14251E]/20 text-xs font-semibold hover:bg-[#F5F5EB] cursor-pointer"
-              >
-                <ExternalLink className="w-4 h-4" />
-                Portal de faturamento
-              </button>
-            )}
-          </div>
-        )}
-
-        {billing && !billing.stripeConfigured && (
-          <div className="bg-[#F5F5EB] rounded-xl border border-[#235C41]/25 p-5 space-y-2">
-            <div className="flex items-center gap-2 text-[#102E24] font-display font-bold text-sm">
-              <CreditCard className="w-4 h-4 text-[#235C41]" />
-              Checkout aguardando credenciais Stripe no servidor
-            </div>
-            <p className="text-xs text-[#14251E]/80 leading-relaxed">
-              Para ativar pagamentos reais sem simulações fictícias, configure as variáveis{' '}
-              <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_PRICE_PRO</code>,{' '}
-              <code>STRIPE_PRICE_ESCOLA</code> e <code>STRIPE_WEBHOOK_SECRET</code> no ambiente do servidor.
-            </p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {BAYOM_PLANS.map((plan) => {
-            const isCurrent = billing?.currentPlan.id === plan.id;
-            return (
-              <div
-                key={plan.id}
-                className={`rounded-2xl p-6 border flex flex-col justify-between ${
-                  plan.id === 'pro'
-                    ? 'bg-[#102E24] text-white border-[#102E24]'
-                    : 'bg-white text-[#14251E] border-[#14251E]/15'
-                }`}
-              >
-                <div>
-                  <p
-                    className={`text-xs font-semibold ${
-                      plan.id === 'pro' ? 'text-[#C5E5A0]' : 'text-[#235C41]'
-                    }`}
-                  >
-                    {plan.audience}
-                  </p>
-                  <h3 className="mt-1 font-display text-xl font-bold">{plan.name}</h3>
-                  <p className="mt-3 font-display text-3xl font-extrabold tabular-nums">
-                    {plan.priceLabel}
-                  </p>
-                  <ul className="mt-5 space-y-2 text-xs">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2">
-                        <Check
-                          className={`w-4 h-4 shrink-0 ${
-                            plan.id === 'pro' ? 'text-[#C5E5A0]' : 'text-[#235C41]'
-                          }`}
-                        />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {plan.id === 'free' ? (
-                  <div className="mt-6 py-2.5 text-center rounded-lg border border-[#14251E]/15 text-xs font-semibold">
-                    {isCurrent ? 'Plano ativo' : 'Plano inicial gratuito'}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={isCurrent || processing === plan.id}
-                    onClick={() => handleCheckout(plan.id as 'pro' | 'escola')}
-                    className={`mt-6 w-full py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-                      plan.id === 'pro'
-                        ? 'bg-[#C5E5A0] text-[#102E24] hover:bg-white'
-                        : 'bg-[#235C41] text-white hover:bg-[#102E24]'
-                    }`}
-                  >
-                    {isCurrent
-                      ? 'Plano atual'
-                      : processing === plan.id
-                        ? 'Abrindo checkout...'
-                        : `Assinar ${plan.name}`}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
       </div>
     </DashboardLayout>
   );
@@ -795,34 +639,49 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {confirmDeleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/60 p-4">
-          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold text-[#102E24]">
-              Confirmar exclusão definitiva
-            </h3>
-            <p className="text-sm text-[#14251E]/75">
-              Todas as suas atividades, sessões e relatórios serão apagados permanentemente.
-            </p>
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteAccount}
-                className="flex-1 py-2.5 rounded-lg bg-red-700 text-white text-sm font-semibold"
-              >
-                Excluir conta
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirmDeleteOpen && (
+          <motion.div
+            key="delete-account-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: BAYOM_EASE }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/60 backdrop-blur-xs p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={BAYOM_SPRING}
+              className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 shadow-2xl"
+            >
+              <h3 className="font-display text-lg font-bold text-[#102E24]">
+                Confirmar exclusão definitiva
+              </h3>
+              <p className="text-sm text-[#14251E]/75">
+                Todas as suas atividades, sessões e relatórios serão apagados permanentemente.
+              </p>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(false)}
+                  className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  className="flex-1 py-2.5 rounded-lg bg-red-700 text-white text-sm font-semibold cursor-pointer"
+                >
+                  Excluir conta
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </DashboardLayout>
   );
 };

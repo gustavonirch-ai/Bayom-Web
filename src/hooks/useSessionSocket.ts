@@ -15,19 +15,22 @@ export function useSessionSocket(params: {
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<number | null>(null);
+  const wsConnectedRef = useRef(false);
 
   const fetchSnapshot = useCallback(async () => {
     if (!sessionId) return;
     try {
+      const qs =
+        role === 'participant' && token ? `?token=${encodeURIComponent(token)}` : '';
       const res = await apiRequest<{ state: LiveSessionPublicState }>(
-        `/api/sessions/${sessionId}/public-state`,
+        `/api/sessions/${sessionId}/public-state${qs}`,
       );
       setState(res.state);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao sincronizar sala.');
     }
-  }, [sessionId]);
+  }, [sessionId, role, token]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -50,6 +53,7 @@ export function useSessionSocket(params: {
       ws.onopen = () => {
         if (!active) return;
         attempt = 0;
+        wsConnectedRef.current = true;
         setConnectionState('connected');
         setError(null);
       };
@@ -71,9 +75,10 @@ export function useSessionSocket(params: {
 
       ws.onclose = () => {
         if (!active) return;
+        wsConnectedRef.current = false;
         setConnectionState('reconnecting');
         attempt += 1;
-        const delay = Math.min(5000, 600 * attempt);
+        const delay = Math.min(4000, 700 * attempt);
         reconnectTimer.current = window.setTimeout(() => {
           fetchSnapshot();
           connect();
@@ -81,6 +86,7 @@ export function useSessionSocket(params: {
       };
 
       ws.onerror = () => {
+        wsConnectedRef.current = false;
         ws.close();
       };
     };
@@ -88,14 +94,25 @@ export function useSessionSocket(params: {
     fetchSnapshot();
     connect();
 
+    // Resilient sync poll ensures real-time transitions even if iframe proxy drops WebSockets
+    const syncPoll = window.setInterval(() => {
+      if (!wsConnectedRef.current) {
+        fetchSnapshot();
+      }
+    }, 900);
+
+    // Gentle background consistency heartbeat even when connected
     const heartbeat = window.setInterval(() => {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'ping' }));
       }
-    }, 20000);
+      fetchSnapshot();
+    }, 4000);
 
     return () => {
       active = false;
+      wsConnectedRef.current = false;
+      window.clearInterval(syncPoll);
       window.clearInterval(heartbeat);
       if (reconnectTimer.current) window.clearTimeout(reconnectTimer.current);
       wsRef.current?.close();

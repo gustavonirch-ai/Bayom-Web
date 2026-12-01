@@ -134,7 +134,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
   });
   assert.equal(adminBlocked.status, 403);
 
-  // 4. Criação de atividades e validação de limite do plano Free (máx 3 ativas)
+  // 4. Criação livre de atividades para funcionalidades básicas (sem bloqueio de 3 atividades)
   const slidePayload = {
     orderIndex: 0,
     type: 'multiple_choice',
@@ -155,7 +155,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
   };
 
   let primaryActivityId = '';
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 4; i++) {
     const createAct = await jsonReq<{ activity: { id: string } }>('/api/activities', {
       method: 'POST',
       token: tokenA,
@@ -172,22 +172,6 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     assert.equal(createAct.status, 201);
     if (i === 1) primaryActivityId = createAct.data.activity.id;
   }
-
-  // 4ª atividade ativa deve ser bloqueada no plano Free
-  const fourthBlocked = await jsonReq<{ error: string }>('/api/activities', {
-    method: 'POST',
-    token: tokenA,
-    body: JSON.stringify({
-      title: 'Atividade Extra Bloqueada',
-      description: '',
-      theme: 'floresta',
-      competitionMode: 'individual',
-      speedBonusEnabled: false,
-      rankingEnabled: true,
-      slides: [slidePayload],
-    }),
-  });
-  assert.equal(fourthBlocked.status, 403);
 
   // Isolamento de proprietário: Host B não pode ler atividade do Host A
   const crossOwnerRead = await jsonReq<{ error: string }>(

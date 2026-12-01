@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   BarChart3,
@@ -21,6 +22,7 @@ import {
 } from 'recharts';
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { BAYOM_EASE, BAYOM_SNAPPY_SPRING } from '../components/MotionPrimitives';
 import { apiRequest, getInMemoryAuthToken } from '../lib/api';
 import type { SessionReportSummary } from '../types/bayom';
 
@@ -114,50 +116,67 @@ export const ReportsListPage: React.FC = () => {
               { id: '30d', label: '30 dias' },
               { id: 'all', label: 'Tudo' },
             ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setPeriod(item.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                period === item.id
-                  ? 'bg-[#235C41] text-white'
-                  : 'text-[#14251E]/75 hover:text-[#14251E]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          ).map((item) => {
+            const active = period === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPeriod(item.id)}
+                className={`relative px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                  active ? 'text-white' : 'text-[#14251E]/75 hover:text-[#14251E]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="reports-period-pill"
+                    transition={BAYOM_SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-md bg-[#235C41]"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       }
     >
       <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Sessões no período</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
-              {filtered.length}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Equipes atendidas</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
-              {summary.totalParticipants}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Respostas registradas</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
-              {summary.totalAnswers}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Acerto médio</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#235C41]">
-              {summary.avgAccuracy}%
-            </p>
-          </div>
-        </div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`kpi-${period}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: BAYOM_EASE }}
+            className="grid grid-cols-1 sm:grid-cols-4 gap-4"
+          >
+            <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
+              <p className="text-xs font-semibold text-[#14251E]/65">Sessões no período</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
+                {filtered.length}
+              </p>
+            </div>
+            <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
+              <p className="text-xs font-semibold text-[#14251E]/65">Equipes atendidas</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
+                {summary.totalParticipants}
+              </p>
+            </div>
+            <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
+              <p className="text-xs font-semibold text-[#14251E]/65">Respostas registradas</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
+                {summary.totalAnswers}
+              </p>
+            </div>
+            <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
+              <p className="text-xs font-semibold text-[#14251E]/65">Acerto médio</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#235C41]">
+                {summary.avgAccuracy}%
+              </p>
+            </div>
+          </motion.div>
+        </AnimatePresence>
 
         {reports.length >= 2 && (
           <section className="bg-white rounded-xl border border-[#14251E]/12 p-5 sm:p-6 space-y-4">
@@ -217,46 +236,56 @@ export const ReportsListPage: React.FC = () => {
           <h2 className="font-display text-lg font-bold text-[#102E24]">
             Sessões registradas
           </h2>
-          {loading ? (
-            <div className="bg-white rounded-xl border border-[#14251E]/12 p-6 text-sm text-[#14251E]/70">
-              Carregando relatórios...
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="bg-white rounded-xl border border-[#14251E]/12 p-8 text-center space-y-2">
-              <BarChart3 className="w-8 h-8 text-[#235C41] mx-auto" />
-              <p className="text-sm font-semibold text-[#102E24]">
-                Nenhum relatório encontrado neste período.
-              </p>
-              <p className="text-xs text-[#14251E]/70">
-                Inicie uma apresentação em suas atividades para gerar métricas ao vivo.
-              </p>
-            </div>
-          ) : (
-            <div className="bg-white rounded-xl border border-[#14251E]/12 divide-y divide-[#14251E]/10">
-              {filtered.map((rep) => (
-                <div
-                  key={rep.sessionId}
-                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <h3 className="font-display font-bold text-base text-[#102E24]">
-                      {rep.activityTitle}
-                    </h3>
-                    <p className="text-xs font-mono tabular-nums text-[#14251E]/70">
-                      PIN {rep.pin} · {rep.participantsCount} equipes · {rep.totalAnswers} respostas ·{' '}
-                      {rep.accuracyRate}% de acerto · {new Date(rep.startedAt).toLocaleDateString('pt-BR')}
-                    </p>
-                  </div>
-                  <Link
-                    to={`/app/relatorios/${rep.sessionId}`}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#235C41] text-white text-xs font-semibold hover:bg-[#102E24] whitespace-nowrap"
-                  >
-                    Abrir relatório detalhado
-                  </Link>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`list-${period}-${loading ? 'loading' : 'ready'}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: BAYOM_EASE }}
+            >
+              {loading ? (
+                <div className="bg-white rounded-xl border border-[#14251E]/12 p-6 text-sm text-[#14251E]/70">
+                  Carregando relatórios...
                 </div>
-              ))}
-            </div>
-          )}
+              ) : filtered.length === 0 ? (
+                <div className="bg-white rounded-xl border border-[#14251E]/12 p-8 text-center space-y-2">
+                  <BarChart3 className="w-8 h-8 text-[#235C41] mx-auto" />
+                  <p className="text-sm font-semibold text-[#102E24]">
+                    Nenhum relatório encontrado neste período.
+                  </p>
+                  <p className="text-xs text-[#14251E]/70">
+                    Inicie uma apresentação em suas atividades para gerar métricas ao vivo.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-white rounded-xl border border-[#14251E]/12 divide-y divide-[#14251E]/10">
+                  {filtered.map((rep) => (
+                    <div
+                      key={rep.sessionId}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1">
+                        <h3 className="font-display font-bold text-base text-[#102E24]">
+                          {rep.activityTitle}
+                        </h3>
+                        <p className="text-xs font-mono tabular-nums text-[#14251E]/70">
+                          PIN {rep.pin} · {rep.participantsCount} equipes · {rep.totalAnswers} respostas ·{' '}
+                          {rep.accuracyRate}% de acerto · {new Date(rep.startedAt).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/app/relatorios/${rep.sessionId}`}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#235C41] text-white text-xs font-semibold hover:bg-[#102E24] whitespace-nowrap"
+                      >
+                        Abrir relatório detalhado
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </section>
       </div>
     </DashboardLayout>

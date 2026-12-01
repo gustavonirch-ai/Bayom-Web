@@ -1,20 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   Check,
   Copy,
+  Cpu,
   Eye,
   Play,
   Plus,
   Redo2,
   Trash2,
   Undo2,
-  Wand2,
   X,
 } from 'lucide-react';
+import { BAYOM_EASE, BAYOM_SNAPPY_SPRING, BAYOM_SPRING } from '../components/MotionPrimitives';
 import { apiRequest } from '../lib/api';
 import type { Activity, CompetitionMode, MatchingPair, Slide, SlideType } from '../types/bayom';
 
@@ -443,7 +445,7 @@ export const ActivityEditorPage: React.FC = () => {
             onClick={() => setAiOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#235C41]/30 text-[#235C41] text-xs font-semibold hover:bg-[#C5E5A0]/25 cursor-pointer"
           >
-            <Wand2 className="w-3.5 h-3.5" />
+            <Cpu className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Assistente IA</span>
           </button>
           <button
@@ -480,27 +482,34 @@ export const ActivityEditorPage: React.FC = () => {
 
       {/* Mobile Tab Switcher */}
       <div className="lg:hidden grid grid-cols-3 bg-white border-b border-[#14251E]/10 text-xs font-semibold">
-        <button
-          type="button"
-          onClick={() => setMobileTab('slides')}
-          className={`py-3 ${mobileTab === 'slides' ? 'text-[#235C41] border-b-2 border-[#235C41]' : 'text-[#14251E]/65'}`}
-        >
-          Slides ({draft.slides.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('editor')}
-          className={`py-3 ${mobileTab === 'editor' ? 'text-[#235C41] border-b-2 border-[#235C41]' : 'text-[#14251E]/65'}`}
-        >
-          Pergunta
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('props')}
-          className={`py-3 ${mobileTab === 'props' ? 'text-[#235C41] border-b-2 border-[#235C41]' : 'text-[#14251E]/65'}`}
-        >
-          Configurações
-        </button>
+        {(
+          [
+            { id: 'slides', label: `Slides (${draft.slides.length})` },
+            { id: 'editor', label: 'Pergunta' },
+            { id: 'props', label: 'Configurações' },
+          ] as const
+        ).map((t) => {
+          const active = mobileTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setMobileTab(t.id)}
+              className={`relative py-3 cursor-pointer ${
+                active ? 'text-[#235C41]' : 'text-[#14251E]/65'
+              }`}
+            >
+              {t.label}
+              {active && (
+                <motion.span
+                  layoutId="editor-mobile-tab"
+                  transition={BAYOM_SNAPPY_SPRING}
+                  className="absolute bottom-0 inset-x-3 h-0.5 bg-[#235C41] rounded-full"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* 3-Column Editor Workspace */}
@@ -595,8 +604,16 @@ export const ActivityEditorPage: React.FC = () => {
             mobileTab === 'editor' ? 'block' : 'hidden lg:block'
           }`}
         >
-          {activeSlide && (
-            <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-[#14251E]/15 p-5 sm:p-7 space-y-5">
+          <AnimatePresence mode="wait">
+            {activeSlide && (
+              <motion.div
+                key={`slide-editor-${selectedIdx}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                className="max-w-2xl mx-auto bg-white rounded-2xl border border-[#14251E]/15 p-5 sm:p-7 space-y-5"
+              >
               <div>
                 <label className="block text-xs font-semibold text-[#14251E]/70 mb-1.5">
                   Pergunta ou título do slide
@@ -852,8 +869,9 @@ export const ActivityEditorPage: React.FC = () => {
                   className="w-full px-3.5 py-2 rounded-xl border border-[#14251E]/20 text-sm"
                 />
               </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </main>
 
         {/* RIGHT: Properties */}
@@ -987,45 +1005,74 @@ export const ActivityEditorPage: React.FC = () => {
       </div>
 
       {/* Preview Modal */}
-      {previewOpen && activeSlide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#235C41]">
-                Prévia do participante · {SLIDE_TYPE_LABELS[activeSlide.type]}
-              </span>
-              <button type="button" onClick={() => setPreviewOpen(false)} className="p-1.5">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <h3 className="font-display text-xl font-bold text-[#102E24]">{activeSlide.title}</h3>
-            {activeSlide.body && <p className="text-sm text-[#14251E]/75">{activeSlide.body}</p>}
-            <div className="space-y-2">
-              {activeSlide.options.map((o) => (
-                <div key={o.id} className="p-3 rounded-xl bg-[#F5F5EB] text-sm font-semibold">
-                  {o.text}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {previewOpen && activeSlide && (
+          <motion.div
+            key="preview-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: BAYOM_EASE }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 backdrop-blur-xs p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={BAYOM_SPRING}
+              className="w-full max-w-lg bg-white rounded-2xl p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#235C41]">
+                  Prévia do participante · {SLIDE_TYPE_LABELS[activeSlide.type]}
+                </span>
+                <button type="button" onClick={() => setPreviewOpen(false)} className="p-1.5 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <h3 className="font-display text-xl font-bold text-[#102E24]">{activeSlide.title}</h3>
+              {activeSlide.body && <p className="text-sm text-[#14251E]/75">{activeSlide.body}</p>}
+              <div className="space-y-2">
+                {activeSlide.options.map((o) => (
+                  <div key={o.id} className="p-3 rounded-xl bg-[#F5F5EB] text-sm font-semibold">
+                    {o.text}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Gemini AI Quiz Generator Modal */}
-      {aiOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 p-4">
-          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Wand2 className="w-5 h-5 text-[#235C41]" />
-                <h2 className="font-display text-lg font-bold text-[#102E24]">
-                  Gerador de questões com IA
-                </h2>
+      <AnimatePresence>
+        {aiOpen && (
+          <motion.div
+            key="ai-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: BAYOM_EASE }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 backdrop-blur-xs p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={BAYOM_SPRING}
+              className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-6 space-y-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-5 h-5 text-[#235C41]" />
+                  <h2 className="font-display text-lg font-bold text-[#102E24]">
+                    Gerador de questões com IA
+                  </h2>
+                </div>
+                <button type="button" onClick={() => setAiOpen(false)} className="p-1.5 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button type="button" onClick={() => setAiOpen(false)} className="p-1.5">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
             {aiError && (
               <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800">
@@ -1125,9 +1172,10 @@ export const ActivityEditorPage: React.FC = () => {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

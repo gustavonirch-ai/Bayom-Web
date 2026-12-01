@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Search, Upload, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, Search, X } from 'lucide-react';
+import { BAYOM_EASE, BAYOM_SPRING } from './MotionPrimitives';
 import {
   AVATAR_ANIMALS,
   AVATAR_CATEGORIES,
+  AVATAR_POSES,
   AVATAR_STYLES,
   AVATAR_THEMES,
   BAYOM_AVATARS,
   type AnimalSpecies,
   type AvatarCategory,
+  type AvatarPose,
   type AvatarStyle,
   type AvatarTheme,
   type BayomAvatar,
@@ -19,37 +23,6 @@ interface AvatarPickerModalProps {
   selectedId: string;
   onSelect: (avatarId: string, customDataUrl?: string | null) => void;
   onClose: () => void;
-  allowCustomUpload?: boolean;
-}
-
-// Re-encode uploaded image via Canvas to strip EXIF metadata and enforce privacy
-async function stripImageMetadata(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const size = 256;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Falha ao processar imagem.'));
-          return;
-        }
-        const minSide = Math.min(img.width, img.height);
-        const sx = (img.width - minSide) / 2;
-        const sy = (img.height - minSide) / 2;
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/webp', 0.85));
-      };
-      img.onerror = () => reject(new Error('Arquivo de imagem inválido.'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
-    reader.readAsDataURL(file);
-  });
 }
 
 export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
@@ -57,17 +30,16 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
   selectedId,
   onSelect,
   onClose,
-  allowCustomUpload = false,
 }) => {
   const [search, setSearch] = useState('');
   const [animal, setAnimal] = useState<AnimalSpecies | 'Todos'>('Todos');
   const [style, setStyle] = useState<AvatarStyle | 'Todos'>('Todos');
   const [category, setCategory] = useState<AvatarCategory | 'Todas'>('Todas');
   const [theme, setTheme] = useState<AvatarTheme | 'Todos'>('Todos');
+  const [pose, setPose] = useState<AvatarPose | 'Todas'>('Todas');
   const [previewAvatar, setPreviewAvatar] = useState<BayomAvatar>(
-    () => BAYOM_AVATARS.find((a) => a.id === selectedId) || BAYOM_AVATARS[0],
+    () => BAYOM_AVATARS.find((a) => a.id === selectedId) || BAYOM_AVATARS[50] || BAYOM_AVATARS[0],
   );
-  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -76,51 +48,47 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
       if (style !== 'Todos' && a.style !== style) return false;
       if (category !== 'Todas' && a.category !== category) return false;
       if (theme !== 'Todos' && a.theme !== theme) return false;
-      if (q && !a.name.toLowerCase().includes(q) && !a.style.toLowerCase().includes(q)) {
+      if (pose !== 'Todas' && a.pose !== pose) return false;
+      if (
+        q &&
+        !a.name.toLowerCase().includes(q) &&
+        !a.style.toLowerCase().includes(q) &&
+        !a.theme.toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
     });
-  }, [search, animal, style, category, theme]);
-
-  if (!open) return null;
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError(null);
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setUploadError('Envie apenas imagens PNG, JPG ou WebP.');
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setUploadError('A imagem deve ter no máximo 2 MB.');
-      return;
-    }
-    try {
-      const cleanDataUrl = await stripImageMetadata(file);
-      onSelect(previewAvatar.id, cleanDataUrl);
-      onClose();
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
-    }
-  };
+  }, [search, animal, style, category, theme, pose]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 p-3 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Selecionar avatar da equipe"
-    >
-      <div className="flex flex-col w-full max-w-5xl max-h-[92vh] rounded-xl bg-[#F5F5EB] border border-[#14251E]/15 overflow-hidden">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="avatar-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: BAYOM_EASE }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 backdrop-blur-xs p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Selecionar avatar da equipe"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={BAYOM_SPRING}
+            className="flex flex-col w-full max-w-5xl max-h-[92vh] rounded-xl bg-[#F5F5EB] border border-[#14251E]/15 overflow-hidden shadow-2xl"
+          >
         <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#14251E]/10">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#14251E]">
               Biblioteca de Mascotes Bayom
             </h2>
             <p className="text-xs sm:text-sm text-[#14251E]/70">
-              50 ilustrações originais em 12 espécies · Filtre por animal, estilo, tema ou categoria
+              60 ilustrações em 12 espécies · Poses, animais e temas (Natal, Terror, Espacial, Esportivo)
             </p>
           </div>
           <button
@@ -134,7 +102,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="p-4 bg-white border-b border-[#14251E]/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="p-4 bg-white border-b border-[#14251E]/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
           <div className="relative">
             <Search className="w-4 h-4 text-[#14251E]/50 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -159,19 +127,6 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
             ))}
           </select>
           <select
-            value={style}
-            onChange={(e) => setStyle(e.target.value as AvatarStyle | 'Todos')}
-            aria-label="Filtrar por estilo visual"
-            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
-          >
-            <option value="Todos">Todos os estilos</option>
-            {AVATAR_STYLES.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </select>
-          <select
             value={theme}
             onChange={(e) => setTheme(e.target.value as AvatarTheme | 'Todos')}
             aria-label="Filtrar por tema"
@@ -185,12 +140,38 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
             ))}
           </select>
           <select
+            value={pose}
+            onChange={(e) => setPose(e.target.value as AvatarPose | 'Todas')}
+            aria-label="Filtrar por pose"
+            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
+          >
+            <option value="Todas">Todas as poses</option>
+            {AVATAR_POSES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={style}
+            onChange={(e) => setStyle(e.target.value as AvatarStyle | 'Todos')}
+            aria-label="Filtrar por estilo visual"
+            className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
+          >
+            <option value="Todos">Todos os estilos</option>
+            {AVATAR_STYLES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+          <select
             value={category}
             onChange={(e) => setCategory(e.target.value as AvatarCategory | 'Todas')}
             aria-label="Filtrar por categoria"
             className="px-3 py-2 text-sm rounded-lg border border-[#14251E]/20 bg-white"
           >
-            <option value="Todas">Todas as categorias</option>
+            <option value="Todas">Todas categorias</option>
             {AVATAR_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -214,6 +195,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
                     setAnimal('Todos');
                     setStyle('Todos');
                     setTheme('Todos');
+                    setPose('Todas');
                     setCategory('Todas');
                   }}
                   className="mt-3 px-4 py-2 text-xs font-semibold rounded-lg bg-[#235C41] text-white"
@@ -241,7 +223,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
                         {av.name}
                       </span>
                       <span className="text-[11px] text-[#14251E]/60 leading-tight">
-                        {av.style}
+                        {av.theme} · {AVATAR_POSES.find((p) => p.id === av.pose)?.label || av.pose}
                       </span>
                     </button>
                   );
@@ -253,36 +235,28 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
           {/* Enlarged Preview & Confirm */}
           <div className="lg:col-span-4 p-5 bg-white border-t lg:border-t-0 lg:border-l border-[#14251E]/10 flex flex-col justify-between gap-4">
             <div className="flex flex-col items-center text-center">
-              <div className="p-4 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
+              <motion.div
+                key={previewAvatar.id}
+                initial={{ opacity: 0.7, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                className="p-4 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10"
+              >
                 <AvatarIllustration avatarId={previewAvatar.id} size={140} />
-              </div>
+              </motion.div>
               <h3 className="mt-4 font-display text-xl font-bold text-[#14251E]">
                 {previewAvatar.name}
               </h3>
               <p className="mt-1 text-xs text-[#14251E]/70">
-                {previewAvatar.animal} · {previewAvatar.style} · {previewAvatar.theme}
+                {previewAvatar.animal} · {previewAvatar.style} · Tema {previewAvatar.theme}
               </p>
               <p className="mt-0.5 text-xs text-[#14251E]/60">
-                {previewAvatar.category}
+                Pose: {AVATAR_POSES.find((p) => p.id === previewAvatar.pose)?.label || previewAvatar.pose} · Expressão{' '}
+                {previewAvatar.expression}
               </p>
-
-              {allowCustomUpload && (
-                <div className="mt-5 w-full pt-4 border-t border-[#14251E]/10">
-                  <label className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-lg border border-dashed border-[#235C41]/50 text-xs font-semibold text-[#235C41] hover:bg-[#C5E5A0]/20 cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    Enviar imagem própria (metadados removidos)
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={handleFileUpload}
-                      className="sr-only"
-                    />
-                  </label>
-                  {uploadError && (
-                    <p className="mt-1.5 text-xs text-red-700">{uploadError}</p>
-                  )}
-                </div>
-              )}
+              <p className="mt-3 text-[11px] font-semibold text-[#235C41]">
+                Ilustração oficial da biblioteca Bayom
+              </p>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -307,7 +281,9 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

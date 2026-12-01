@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, KeyRound, MailCheck } from 'lucide-react';
+import { BAYOM_EASE } from '../components/MotionPrimitives';
 import { PublicLayout } from '../components/PublicLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../lib/api';
@@ -36,7 +38,12 @@ export const LoginPage: React.FC = () => {
   return (
     <PublicLayout>
       <div className="max-w-md mx-auto px-4 py-14 sm:py-20">
-        <div className="bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.28, ease: BAYOM_EASE }}
+          className="bayom-glass rounded-3xl p-6 sm:p-8 space-y-6"
+        >
           <div>
             <h1 className="font-display text-2xl font-bold text-[#102E24]">Entrar no Bayom</h1>
             <p className="mt-1 text-sm text-[#14251E]/75">
@@ -102,7 +109,7 @@ export const LoginPage: React.FC = () => {
               Criar conta gratuitamente
             </Link>
           </div>
-        </div>
+        </motion.div>
       </div>
     </PublicLayout>
   );
@@ -168,13 +175,26 @@ export const RegisterPage: React.FC = () => {
   return (
     <PublicLayout>
       <div className="max-w-md mx-auto px-4 py-14 sm:py-20">
-        <div className="bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-6">
-          {!verificationStep ? (
-            <>
-              <div>
-                <h1 className="font-display text-2xl font-bold text-[#102E24]">
-                  Criar conta de aplicador
-                </h1>
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.28, ease: BAYOM_EASE }}
+          className="bayom-glass rounded-3xl p-6 sm:p-8 space-y-6"
+        >
+          <AnimatePresence mode="wait">
+            {!verificationStep ? (
+              <motion.div
+                key="register-form"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18, ease: BAYOM_EASE }}
+                className="space-y-6"
+              >
+                <div>
+                  <h1 className="font-display text-2xl font-bold text-[#102E24]">
+                    Criar conta de aplicador
+                  </h1>
                 <p className="mt-1 text-sm text-[#14251E]/75">
                   Estudantes participam direto pelo PIN e não precisam de cadastro.
                 </p>
@@ -256,55 +276,64 @@ export const RegisterPage: React.FC = () => {
                   Entrar
                 </Link>
               </div>
-            </>
-          ) : (
-            <form onSubmit={handleConfirmEmail} className="space-y-4">
-              <div className="flex items-center gap-2.5 text-[#235C41]">
-                <MailCheck className="w-5 h-5" />
-                <h1 className="font-display text-xl font-bold text-[#102E24]">
-                  Confirme seu e-mail
-                </h1>
-              </div>
-              <p className="text-sm text-[#14251E]/75">
-                Geramos um código de confirmação para validar o endereço <strong>{email}</strong>.
-              </p>
-              {error && (
-                <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
-                  {error}
+              </motion.div>
+            ) : (
+              <motion.form
+                key="register-verify"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18, ease: BAYOM_EASE }}
+                onSubmit={handleConfirmEmail}
+                className="space-y-4"
+              >
+                <div className="flex items-center gap-2.5 text-[#235C41]">
+                  <MailCheck className="w-5 h-5" />
+                  <h1 className="font-display text-xl font-bold text-[#102E24]">
+                    Confirme seu e-mail
+                  </h1>
                 </div>
-              )}
-              <div>
-                <label className="block text-xs font-semibold text-[#14251E] mb-1">
-                  Código de confirmação
-                </label>
-                <input
-                  type="text"
-                  value={verificationStep.input}
-                  onChange={(e) =>
-                    setVerificationStep({ ...verificationStep, input: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
-                />
-              </div>
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate('/app/onboarding')}
-                  className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold text-[#14251E]"
-                >
-                  Confirmar depois
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#235C41] text-white text-sm font-semibold hover:bg-[#102E24]"
-                >
-                  Validar e seguir
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+                <p className="text-sm text-[#14251E]/75">
+                  Geramos um código de confirmação para validar o endereço <strong>{email}</strong>.
+                </p>
+                {error && (
+                  <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+                    {error}
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-[#14251E] mb-1">
+                    Código de confirmação
+                  </label>
+                  <input
+                    type="text"
+                    value={verificationStep.input}
+                    onChange={(e) =>
+                      setVerificationStep({ ...verificationStep, input: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
+                  />
+                </div>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/app/onboarding')}
+                    className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold text-[#14251E] cursor-pointer"
+                  >
+                    Confirmar depois
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#235C41] text-white text-sm font-semibold hover:bg-[#102E24] cursor-pointer"
+                  >
+                    Validar e seguir
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </motion.div>
       </div>
     </PublicLayout>
   );
@@ -361,7 +390,12 @@ export const ForgotPasswordPage: React.FC = () => {
   return (
     <PublicLayout>
       <div className="max-w-md mx-auto px-4 py-14 sm:py-20">
-        <div className="bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.28, ease: BAYOM_EASE }}
+          className="bayom-glass rounded-3xl p-6 sm:p-8 space-y-5"
+        >
           <div className="flex items-center gap-2.5 text-[#235C41]">
             <KeyRound className="w-5 h-5" />
             <h1 className="font-display text-xl font-bold text-[#102E24]">
@@ -380,74 +414,98 @@ export const ForgotPasswordPage: React.FC = () => {
             </div>
           )}
 
-          {step === 'request' && (
-            <form onSubmit={handleRequest} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">E-mail da conta</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24]"
+          <AnimatePresence mode="wait">
+            {step === 'request' && (
+              <motion.form
+                key="forgot-request"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                onSubmit={handleRequest}
+                className="space-y-4"
               >
-                Solicitar código de redefinição
-              </button>
-            </form>
-          )}
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5">E-mail da conta</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer"
+                >
+                  Solicitar código de redefinição
+                </button>
+              </motion.form>
+            )}
 
-          {step === 'reset' && (
-            <form onSubmit={handleReset} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">Código de recuperação</label>
-                <input
-                  type="text"
-                  required
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold mb-1.5">Nova senha</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24]"
+            {step === 'reset' && (
+              <motion.form
+                key="forgot-reset"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                onSubmit={handleReset}
+                className="space-y-4"
               >
-                Redefinir senha
-              </button>
-            </form>
-          )}
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5">Código de recuperação</label>
+                  <input
+                    type="text"
+                    required
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5">Nova senha</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer"
+                >
+                  Redefinir senha
+                </button>
+              </motion.form>
+            )}
 
-          {step === 'done' && (
-            <div className="space-y-4 text-center py-2">
-              <CheckCircle2 className="w-10 h-10 text-[#235C41] mx-auto" />
-              <p className="text-sm font-semibold text-[#102E24]">
-                Sua senha foi atualizada com sucesso.
-              </p>
-              <Link
-                to="/entrar"
-                className="inline-block w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm"
+            {step === 'done' && (
+              <motion.div
+                key="forgot-done"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, ease: BAYOM_EASE }}
+                className="space-y-4 text-center py-2"
               >
-                Fazer login
-              </Link>
-            </div>
-          )}
-        </div>
+                <CheckCircle2 className="w-10 h-10 text-[#235C41] mx-auto" />
+                <p className="text-sm font-semibold text-[#102E24]">
+                  Sua senha foi atualizada com sucesso.
+                </p>
+                <Link
+                  to="/entrar"
+                  className="inline-block w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm"
+                >
+                  Fazer login
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
       </div>
     </PublicLayout>
   );

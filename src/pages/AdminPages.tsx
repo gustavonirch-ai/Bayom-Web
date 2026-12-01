@@ -1,19 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity as ActivityIcon,
   Building2,
   CheckCircle2,
-  CreditCard,
   FileText,
   Palette,
   Settings,
   ShieldAlert,
-  Sliders,
   Users,
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { BAYOM_EASE, BAYOM_SNAPPY_SPRING } from '../components/MotionPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { BAYOM_AVATARS } from '../data/avatars';
 import { apiRequest } from '../lib/api';
@@ -89,8 +89,6 @@ const ADMIN_TABS = [
   { to: '/admin', label: 'Visão geral', icon: ActivityIcon },
   { to: '/admin/usuarios', label: 'Usuários', icon: Users },
   { to: '/admin/escolas', label: 'Escolas', icon: Building2 },
-  { to: '/admin/planos', label: 'Planos', icon: Sliders },
-  { to: '/admin/assinaturas', label: 'Assinaturas', icon: CreditCard },
   { to: '/admin/avatares', label: 'Avatares', icon: Palette },
   { to: '/admin/moderacao', label: 'Moderação', icon: ShieldAlert },
   { to: '/admin/auditoria', label: 'Auditoria', icon: FileText },
@@ -147,22 +145,7 @@ export const AdminPanelPage: React.FC = () => {
       method: 'PATCH',
       body: JSON.stringify({ role, plan }),
     });
-    setNotice('Permissões e plano do usuário atualizados.');
-    await loadOverview();
-  };
-
-  const updatePlan = async (p: AdminOverview['plans'][number]) => {
-    setNotice(null);
-    await apiRequest(`/api/admin/plans/${p.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        maxActiveActivities: p.max_active_activities,
-        maxTeamsPerSession: p.max_teams_per_session,
-        maxQuestionsPerActivity: p.max_questions_per_activity,
-        aiMonthlyLimit: p.ai_monthly_limit,
-      }),
-    });
-    setNotice(`Limites do plano ${p.name} salvos.`);
+    setNotice('Permissões do usuário atualizadas.');
     await loadOverview();
   };
 
@@ -181,7 +164,7 @@ export const AdminPanelPage: React.FC = () => {
   return (
     <DashboardLayout
       title="Administração do Bayom"
-      subtitle="Governança, limites comerciais, moderação e logs de auditoria"
+      subtitle="Governança, moderação e logs de auditoria"
     >
       <div className="space-y-6">
         <nav className="flex flex-wrap gap-1.5 bg-white p-2 rounded-xl border border-[#14251E]/12">
@@ -192,14 +175,19 @@ export const AdminPanelPage: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap ${
-                  active
-                    ? 'bg-[#102E24] text-white'
-                    : 'text-[#14251E]/75 hover:bg-[#F5F5EB]'
+                className={`relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active ? 'text-white' : 'text-[#14251E]/75 hover:bg-[#F5F5EB]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="admin-tab-pill"
+                    transition={BAYOM_SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-[#102E24]"
+                  />
+                )}
+                <Icon className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}
@@ -221,7 +209,14 @@ export const AdminPanelPage: React.FC = () => {
             Carregando indicadores administrativos...
           </div>
         ) : (
-          <>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: BAYOM_EASE }}
+            >
             {tab === '/admin' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -269,7 +264,6 @@ export const AdminPanelPage: React.FC = () => {
                       <th className="px-4 py-3">Nome</th>
                       <th className="px-4 py-3">E-mail</th>
                       <th className="px-4 py-3">Papel</th>
-                      <th className="px-4 py-3">Plano</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#14251E]/10">
@@ -286,17 +280,6 @@ export const AdminPanelPage: React.FC = () => {
                             <option value="aplicador">aplicador</option>
                             <option value="gestor">gestor</option>
                             <option value="admin">admin</option>
-                          </select>
-                        </td>
-                        <td className="px-4 py-3">
-                          <select
-                            value={u.plan}
-                            onChange={(e) => updateUser(u.id, u.role, e.target.value)}
-                            className="px-2 py-1 rounded border border-[#14251E]/20 bg-white"
-                          >
-                            <option value="free">free</option>
-                            <option value="pro">pro</option>
-                            <option value="escola">escola</option>
                           </select>
                         </td>
                       </tr>
@@ -319,117 +302,9 @@ export const AdminPanelPage: React.FC = () => {
                           {sc.slug} · Limite {sc.max_hosts} aplicadores
                         </p>
                       </div>
-                      <span className="text-xs font-mono font-semibold text-[#235C41]">{sc.plan}</span>
+                      <span className="text-xs font-mono font-semibold text-[#235C41]">Gratuito</span>
                     </div>
                   ))
-                )}
-              </div>
-            )}
-
-            {tab === '/admin/planos' && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {data.plans.map((p) => (
-                  <div key={p.id} className="bg-white rounded-xl border border-[#14251E]/12 p-5 space-y-3">
-                    <h3 className="font-display font-bold text-lg text-[#102E24]">{p.name}</h3>
-                    <div className="space-y-2 text-xs">
-                      <label className="block">
-                        Atividades ativas
-                        <input
-                          type="number"
-                          value={p.max_active_activities}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setData({
-                              ...data,
-                              plans: data.plans.map((pl) =>
-                                pl.id === p.id ? { ...pl, max_active_activities: val } : pl,
-                              ),
-                            });
-                          }}
-                          className="mt-1 w-full px-3 py-1.5 rounded border border-[#14251E]/20"
-                        />
-                      </label>
-                      <label className="block">
-                        Equipes por sessão
-                        <input
-                          type="number"
-                          value={p.max_teams_per_session}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setData({
-                              ...data,
-                              plans: data.plans.map((pl) =>
-                                pl.id === p.id ? { ...pl, max_teams_per_session: val } : pl,
-                              ),
-                            });
-                          }}
-                          className="mt-1 w-full px-3 py-1.5 rounded border border-[#14251E]/20"
-                        />
-                      </label>
-                      <label className="block">
-                        Perguntas por atividade
-                        <input
-                          type="number"
-                          value={p.max_questions_per_activity}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setData({
-                              ...data,
-                              plans: data.plans.map((pl) =>
-                                pl.id === p.id ? { ...pl, max_questions_per_activity: val } : pl,
-                              ),
-                            });
-                          }}
-                          className="mt-1 w-full px-3 py-1.5 rounded border border-[#14251E]/20"
-                        />
-                      </label>
-                      <label className="block">
-                        Gerações IA/mês
-                        <input
-                          type="number"
-                          value={p.ai_monthly_limit}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setData({
-                              ...data,
-                              plans: data.plans.map((pl) =>
-                                pl.id === p.id ? { ...pl, ai_monthly_limit: val } : pl,
-                              ),
-                            });
-                          }}
-                          className="mt-1 w-full px-3 py-1.5 rounded border border-[#14251E]/20"
-                        />
-                      </label>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => updatePlan(p)}
-                      className="w-full py-2 rounded-lg bg-[#235C41] text-white text-xs font-semibold hover:bg-[#102E24] cursor-pointer"
-                    >
-                      Salvar limites
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {tab === '/admin/assinaturas' && (
-              <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-                {data.subscriptions.length === 0 ? (
-                  <p className="text-sm text-[#14251E]/70">
-                    Nenhuma assinatura externa registrada até o momento.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#14251E]/10 text-xs">
-                    {data.subscriptions.map((s) => (
-                      <div key={s.id} className="py-3 flex justify-between">
-                        <span className="font-mono">{s.user_id}</span>
-                        <span className="font-semibold text-[#235C41]">
-                          {s.plan_id} · {s.status}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
                 )}
               </div>
             )}
@@ -517,7 +392,8 @@ export const AdminPanelPage: React.FC = () => {
                 </p>
               </div>
             )}
-          </>
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
     </DashboardLayout>

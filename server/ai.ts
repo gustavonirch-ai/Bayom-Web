@@ -28,7 +28,7 @@ export function getAiUsageForUser(userId: string, planId: PlanId) {
   const plan = getPlanDefinition(planId);
   return {
     used: row ? Number(row.ai_generations_count) : 0,
-    limit: plan.aiMonthlyLimit,
+    limit: Math.max(50, plan.aiMonthlyLimit),
     monthKey,
     configured: Boolean(process.env.GEMINI_API_KEY),
   };
@@ -55,7 +55,7 @@ export async function generateQuizSlidesWithGemini(params: {
   const usage = getAiUsageForUser(params.userId, params.planId);
   if (usage.used >= usage.limit) {
     const err = new Error(
-      `Limite mensal de ${usage.limit} gerações com IA do seu plano atingido.`,
+      `Limite mensal de ${usage.limit} gerações com IA atingido.`,
     );
     (err as Error & { status?: number }).status = 429;
     throw err;

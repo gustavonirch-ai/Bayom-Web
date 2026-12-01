@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { WifiOff } from 'lucide-react';
+import { BAYOM_EASE, ScrollManager, forceScrollTop } from './components/MotionPrimitives';
+import { SoundEffectsController } from './components/SoundControls';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ActivityEditorPage } from './pages/ActivityEditorPage';
 import { AdminPanelPage } from './pages/AdminPages';
@@ -18,7 +21,6 @@ import { PlayJoinPage } from './pages/PlayJoinPage';
 import {
   FeaturesPage,
   HelpPage,
-  PlansPage,
   PrivacyPage,
   SchoolsPage,
   TermsPage,
@@ -28,7 +30,6 @@ import {
   LibraryPage,
   SchoolPage,
   SettingsPage,
-  SubscriptionPage,
 } from './pages/WorkspaceSettingsPages';
 
 class AppErrorBoundary extends React.Component<
@@ -137,26 +138,39 @@ const NotFoundPage: React.FC = () => (
   </div>
 );
 
-export default function App() {
+const AnimatedRoutes: React.FC = () => {
+  const location = useLocation();
   return (
-    <AppErrorBoundary>
-      <AuthProvider>
-        <BrowserRouter>
-          <OfflineBanner />
-          <Routes>
-            {/* Public routes */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/entrar" element={<LoginPage />} />
-            <Route path="/cadastro" element={<RegisterPage />} />
-            <Route path="/recuperar-senha" element={<ForgotPasswordPage />} />
-            <Route path="/jogar" element={<PlayJoinPage />} />
-            <Route path="/jogar/:pin" element={<PlayJoinPage />} />
-            <Route path="/planos" element={<PlansPage />} />
-            <Route path="/recursos" element={<FeaturesPage />} />
-            <Route path="/escolas" element={<SchoolsPage />} />
-            <Route path="/privacidade" element={<PrivacyPage />} />
-            <Route path="/termos" element={<TermsPage />} />
-            <Route path="/ajuda" element={<HelpPage />} />
+    <AnimatePresence
+      mode="wait"
+      initial={false}
+      onExitComplete={() => {
+        if (!window.location.hash) {
+          forceScrollTop();
+        }
+      }}
+    >
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 12, scale: 0.994 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -8, scale: 0.996 }}
+        transition={{ duration: 0.22, ease: BAYOM_EASE }}
+      >
+        <Routes location={location}>
+          {/* Public routes */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+          <Route path="/recuperar-senha" element={<ForgotPasswordPage />} />
+          <Route path="/jogar" element={<PlayJoinPage />} />
+          <Route path="/jogar/:pin" element={<PlayJoinPage />} />
+          <Route path="/planos" element={<Navigate to="/" replace />} />
+          <Route path="/recursos" element={<FeaturesPage />} />
+          <Route path="/escolas" element={<SchoolsPage />} />
+          <Route path="/privacidade" element={<PrivacyPage />} />
+          <Route path="/termos" element={<TermsPage />} />
+          <Route path="/ajuda" element={<HelpPage />} />
 
             {/* Authenticated educator workspace */}
             <Route
@@ -263,14 +277,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/app/assinatura"
-              element={
-                <ProtectedRoute>
-                  <SubscriptionPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/app/assinatura" element={<Navigate to="/app" replace />} />
             <Route
               path="/app/configuracoes"
               element={
@@ -305,22 +312,8 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/admin/planos"
-              element={
-                <ProtectedRoute>
-                  <AdminPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/assinaturas"
-              element={
-                <ProtectedRoute>
-                  <AdminPanelPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/admin/planos" element={<Navigate to="/admin" replace />} />
+            <Route path="/admin/assinaturas" element={<Navigate to="/admin" replace />} />
             <Route
               path="/admin/avatares"
               element={
@@ -354,11 +347,27 @@ export default function App() {
               }
             />
 
-            {/* Fallback */}
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
+          {/* Fallback */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
+};
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <BrowserRouter>
+            <ScrollManager />
+            <SoundEffectsController />
+            <OfflineBanner />
+            <AnimatedRoutes />
+          </BrowserRouter>
+        </AuthProvider>
+      </MotionConfig>
     </AppErrorBoundary>
   );
 }

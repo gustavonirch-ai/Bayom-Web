@@ -642,6 +642,11 @@ export function attachWebSocketServer(wss: WebSocketServer) {
       try {
         const msg = JSON.parse(raw.toString()) as { type?: string };
         if (msg.type === 'ping') {
+          if (sub.role === 'participant' && sub.participantToken) {
+            db.prepare(
+              `UPDATE session_participants SET connected = 1, last_seen_at = ? WHERE session_id = ? AND token = ?`,
+            ).run(new Date().toISOString(), sessionId, sub.participantToken);
+          }
           ws.send(JSON.stringify({ type: 'pong', serverNow: Date.now() }));
         }
       } catch {

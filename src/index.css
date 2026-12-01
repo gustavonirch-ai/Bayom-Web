@@ -5,6 +5,7 @@
   --color-bayom-deep: #102E24;
   --color-bayom-mid: #377653;
   --color-bayom-lime: #C5E5A0;
+  --color-bayom-meadow: #96B348;
   --color-bayom-ivory: #F5F5EB;
   --color-bayom-graphite: #14251E;
 
@@ -16,7 +17,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #F5F5EB;
+    background-color: #EFF2EC;
     color: #14251E;
     scroll-behavior: smooth;
   }
@@ -33,6 +34,71 @@
     outline: 2px solid #235C41;
     outline-offset: 2px;
   }
+}
+
+/* Studio sunlit sage backdrop so frosted glass surfaces refract real tonal depth */
+.bayom-studio-backdrop {
+  background-color: #EDF1EA;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(150, 179, 72, 0.24) 0%, transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(197, 229, 160, 0.34) 0%, transparent 38%),
+    radial-gradient(circle at 50% 75%, rgba(55, 118, 83, 0.12) 0%, transparent 50%);
+}
+
+/* Sunlit olive-meadow canvas inspired by editorial outdoor lawn composition */
+.bayom-meadow-canvas {
+  background-color: #95B246;
+  background-image:
+    radial-gradient(circle at 18% 24%, rgba(214, 236, 134, 0.45) 0%, transparent 45%),
+    radial-gradient(circle at 82% 76%, rgba(84, 120, 32, 0.42) 0%, transparent 48%),
+    radial-gradient(rgba(16, 46, 36, 0.06) 1px, transparent 0);
+  background-size: 100% 100%, 100% 100%, 14px 14px;
+}
+
+/* Luminous mobile gradient inspired by modern app UI */
+.bayom-mobile-sky {
+  background: linear-gradient(165deg, #1E754F 0%, #44A472 48%, #B2DC7A 100%);
+}
+
+/* Deep obsidian-black surface with subtle ambient emerald depth */
+.bayom-obsidian-canvas {
+  background-color: #090D0B;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(150, 179, 72, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 86% 82%, rgba(35, 92, 65, 0.24) 0%, transparent 48%),
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+}
+
+/* Tactile Glassmorphism Surfaces */
+.bayom-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 14px 36px -14px rgba(16, 46, 36, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.bayom-glass-meadow {
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 16px 40px -16px rgba(16, 46, 36, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.bayom-glass-dark {
+  background: rgba(12, 17, 15, 0.74);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 18px 40px -14px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {

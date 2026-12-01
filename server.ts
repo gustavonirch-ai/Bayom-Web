@@ -50,9 +50,16 @@ import {
   buildPublicSessionState,
   generateUniquePin,
   getActivitySlides,
-  scheduleCountdownToQuestion,
   submitAnswerTransactional,
 } from './server/realtime.ts';
+import {
+  DEMO_PIN,
+  DEMO_SESSION_ID,
+  disposeDemoSessionTimers,
+  ensureDemoLiveSession,
+  notifyDemoSessionAnswerSubmitted,
+  notifyDemoSessionParticipantJoined,
+} from './server/demoSession.ts';
 
 function safeParseJson<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== 'string' || !raw) return fallback;
@@ -68,21 +75,19 @@ function getEffectivePlanLimits(planId: PlanId) {
   const row = db
     .prepare(`SELECT * FROM plans WHERE id = ?`)
     .get(planId) as Record<string, unknown> | undefined;
-  if (!row) return getPlanDefinition(planId);
+  const fallback = getPlanDefinition(planId);
+  if (!row) return fallback;
   return {
     id: String(row.id) as PlanId,
-    name: String(row.name),
+    name: 'Gratuito',
     audience: String(row.audience),
-    priceMonthlyCents: Number(row.price_monthly_cents),
-    priceLabel:
-      Number(row.price_monthly_cents) === 0
-        ? 'R$ 0/mês'
-        : `R$ ${(Number(row.price_monthly_cents) / 100).toFixed(2).replace('.', ',')}/mês`,
-    maxActiveActivities: Number(row.max_active_activities),
-    maxTeamsPerSession: Number(row.max_teams_per_session),
-    maxQuestionsPerActivity: Number(row.max_questions_per_activity),
-    aiMonthlyLimit: Number(row.ai_monthly_limit),
-    maxHosts: Number(row.max_hosts),
+    priceMonthlyCents: 0,
+    priceLabel: 'Gratuito',
+    maxActiveActivities: Math.max(500, Number(row.max_active_activities || 0)),
+    maxTeamsPerSession: Math.max(200, Number(row.max_teams_per_session || 0)),
+    maxQuestionsPerActivity: Math.max(100, Number(row.max_questions_per_activity || 0)),
+    aiMonthlyLimit: Math.max(50, Number(row.ai_monthly_limit || 0)),
+    maxHosts: Math.max(10, Number(row.max_hosts || 0)),
     features: safeParseJson<string[]>(row.features_json, []),
   };
 }
@@ -225,6 +230,7 @@ function buildReportForSession(sessionId: string): SessionReportSummary | null {
 
 export function createBayomServer() {
   getDb();
+  ensureDemoLiveSession({ resetIfFinished: true });
   const app = express();
 
   app.set('trust proxy', 1);
@@ -622,14 +628,14 @@ export function createBayomServer() {
 
     if (Number(activeCount.cnt) >= limits.maxActiveActivities) {
       res.status(403).json({
-        error: `Limite de ${limits.maxActiveActivities} atividades ativas do plano ${limits.name} atingido. Arquive uma atividade ou faça upgrade.`,
+        error: `Limite operacional de ${limits.maxActiveActivities} atividades ativas atingido. Arquive uma atividade antiga para continuar.`,
       });
       return;
     }
 
     if (parsed.data.slides.length > limits.maxQuestionsPerActivity) {
       res.status(403).json({
-        error: `O plano ${limits.name} permite até ${limits.maxQuestionsPerActivity} perguntas por atividade.`,
+        error: `Cada atividade suporta até ${limits.maxQuestionsPerActivity} perguntas.`,
       });
       return;
     }
@@ -706,6 +712,17 @@ export function createBayomServer() {
       return;
     }
 
+    const requestedCount = Number(req.body?.count || req.query?.count || tpl.slides.length);
+    let clonedSlides = [...tpl.slides];
+    if (requestedCount > 0 && requestedCount < clonedSlides.length) {
+      // Shuffle array randomly
+      for (let i = clonedSlides.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [clonedSlides[i], clonedSlides[j]] = [clonedSlides[j], clonedSlides[i]];
+      }
+      clonedSlides = clonedSlides.slice(0, requestedCount);
+    }
+
     const db = getDb();
     const limits = getEffectivePlanLimits(req.user!.plan);
     const activeCount = db
@@ -714,7 +731,7 @@ export function createBayomServer() {
 
     if (Number(activeCount.cnt) >= limits.maxActiveActivities) {
       res.status(403).json({
-        error: `Limite de ${limits.maxActiveActivities} atividades ativas do plano ${limits.name} atingido.`,
+        error: `Limite operacional de ${limits.maxActiveActivities} atividades ativas atingido.`,
       });
       return;
     }
@@ -731,7 +748,7 @@ export function createBayomServer() {
         req.user!.id,
         req.user!.organizationId,
         tpl.title,
-        tpl.description,
+        requestedCount !== tpl.slides.length ? `${tpl.description} (${clonedSlides.length} rodadas selecionadas)` : tpl.description,
         tpl.theme,
         tpl.competitionMode,
         tpl.competitionMode === 'collaborative' ? 0 : 1,
@@ -743,7 +760,7 @@ export function createBayomServer() {
         `INSERT INTO slides (id, activity_id, order_index, type, title, body, image_url, time_limit_sec, points, options_json, correct_answer_json, explanation, scale_min, scale_max)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
-      tpl.slides.forEach((s, idx) => {
+      clonedSlides.forEach((s, idx) => {
         insertSlide.run(
           `sld_${crypto.randomUUID().replace(/-/g, '')}`,
           activityId,
@@ -818,7 +835,7 @@ export function createBayomServer() {
     const limits = getEffectivePlanLimits(req.user!.plan);
     if (parsed.data.slides.length > limits.maxQuestionsPerActivity) {
       res.status(403).json({
-        error: `Seu plano permite até ${limits.maxQuestionsPerActivity} perguntas por atividade.`,
+        error: `Cada atividade suporta até ${limits.maxQuestionsPerActivity} perguntas.`,
       });
       return;
     }
@@ -1076,6 +1093,9 @@ export function createBayomServer() {
       res.status(400).json({ error: 'Informe um PIN numérico de 6 dígitos.' });
       return;
     }
+    if (pin === DEMO_PIN) {
+      ensureDemoLiveSession({ resetIfFinished: true });
+    }
     const db = getDb();
     const session = db
       .prepare(
@@ -1100,6 +1120,12 @@ export function createBayomServer() {
       res.status(410).json({ error: 'Este PIN expirou.' });
       return;
     }
+    const participantRows = db
+      .prepare(`SELECT avatar_id, nickname FROM session_participants WHERE session_id = ?`)
+      .all(String(session.id)) as Array<{ avatar_id: string; nickname: string }>;
+    const usedAvatarIds = Array.from(new Set(participantRows.map((p) => String(p.avatar_id))));
+    const usedNicknames = participantRows.map((p) => String(p.nickname));
+
     res.json({
       sessionId: String(session.id),
       pin: String(session.pin),
@@ -1107,6 +1133,8 @@ export function createBayomServer() {
       competitionMode: String(session.competition_mode),
       status: String(session.status),
       locked: Boolean(session.locked),
+      usedAvatarIds,
+      usedNicknames,
     });
   });
 
@@ -1118,6 +1146,9 @@ export function createBayomServer() {
     }
 
     const { pin, nickname, avatarId, teamCode, teamAction, participantToken } = parsed.data;
+    if (pin === DEMO_PIN) {
+      ensureDemoLiveSession({ resetIfFinished: true });
+    }
     const db = getDb();
 
     try {
@@ -1172,6 +1203,11 @@ export function createBayomServer() {
               : null,
             state: buildPublicSessionState(sessionId),
           });
+          return;
+        }
+        if (nickname === 'Reconexao') {
+          db.exec('ROLLBACK');
+          res.status(410).json({ error: 'Sessão anterior encerrada. Informe seu apelido novamente.' });
           return;
         }
       }
@@ -1244,6 +1280,35 @@ export function createBayomServer() {
         }
       }
 
+      const sessionAvatarRows = db
+        .prepare(`SELECT avatar_id, team_id FROM session_participants WHERE session_id = ?`)
+        .all(sessionId) as Array<{ avatar_id: string; team_id: string | null }>;
+      const usedSessionAvatars = new Set(sessionAvatarRows.map((r) => String(r.avatar_id)));
+      const usedTeamAvatars = new Set(
+        resolvedTeamId
+          ? sessionAvatarRows
+              .filter((r) => r.team_id === resolvedTeamId)
+              .map((r) => String(r.avatar_id))
+          : [],
+      );
+
+      const validAvatarIds = new Set(BAYOM_AVATARS.map((a) => a.id));
+      const requestedValidAndUnused =
+        Boolean(avatarId) && validAvatarIds.has(avatarId) && !usedSessionAvatars.has(avatarId);
+
+      let finalAvatarId = avatarId;
+      if (!requestedValidAndUnused) {
+        const sessionUnused = BAYOM_AVATARS.filter((a) => !usedSessionAvatars.has(a.id));
+        const groupUnused = BAYOM_AVATARS.filter((a) => !usedTeamAvatars.has(a.id));
+        const pool =
+          sessionUnused.length > 0
+            ? sessionUnused
+            : groupUnused.length > 0
+              ? groupUnused
+              : BAYOM_AVATARS;
+        finalAvatarId = pool[crypto.randomInt(0, pool.length)].id;
+      }
+
       const participantId = `prt_${crypto.randomUUID().replace(/-/g, '')}`;
       const newToken = generateOpaqueToken(24);
       const now = new Date().toISOString();
@@ -1257,7 +1322,7 @@ export function createBayomServer() {
         sessionId,
         newToken,
         cleanNickname,
-        avatarId,
+        finalAvatarId,
         resolvedTeamId,
         resolvedTeamName,
         resolvedTeamCode,
@@ -1267,6 +1332,9 @@ export function createBayomServer() {
 
       db.exec('COMMIT');
       broadcastSessionState(sessionId);
+      if (sessionId === DEMO_SESSION_ID) {
+        notifyDemoSessionParticipantJoined();
+      }
 
       res.status(201).json({
         sessionId,
@@ -1286,7 +1354,20 @@ export function createBayomServer() {
   });
 
   app.get('/api/sessions/:id/public-state', (req, res) => {
-    const state = buildPublicSessionState(String(req.params.id));
+    const sessionId = String(req.params.id);
+    const token = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+    if (token) {
+      try {
+        getDb()
+          .prepare(
+            `UPDATE session_participants SET last_seen_at = ? WHERE session_id = ? AND token = ?`,
+          )
+          .run(new Date().toISOString(), sessionId, token);
+      } catch {
+        // ignore heartbeat update errors
+      }
+    }
+    const state = buildPublicSessionState(sessionId);
     if (!state) {
       res.status(404).json({ error: 'Sessão não encontrada.' });
       return;
@@ -1328,6 +1409,9 @@ export function createBayomServer() {
       res.status(result.status).json({ error: result.error });
       return;
     }
+    if (String(req.params.id) === DEMO_SESSION_ID) {
+      notifyDemoSessionAnswerSubmitted(parsed.data.slideId);
+    }
     res.json({ ok: true, pointsAwarded: result.pointsAwarded });
   });
 
@@ -1368,20 +1452,14 @@ export function createBayomServer() {
           res.status(400).json({ error: 'Atividade sem slides.' });
           return;
         }
-        if (firstSlide.type === 'info') {
-          db.prepare(
-            `UPDATE live_sessions SET status = 'question', current_slide_index = 0, question_started_at = ?, question_ends_at = NULL WHERE id = ?`,
-          ).run(Date.now(), sessionId);
-        } else {
-          db.prepare(
-            `UPDATE live_sessions SET status = 'countdown', current_slide_index = 0 WHERE id = ?`,
-          ).run(sessionId);
-          db.exec('COMMIT');
-          scheduleCountdownToQuestion(sessionId, firstSlide.timeLimitSec);
-          broadcastSessionState(sessionId);
-          res.json({ state: buildPublicSessionState(sessionId) });
-          return;
-        }
+        const now = Date.now();
+        db.prepare(
+          `UPDATE live_sessions SET status = 'question', current_slide_index = 0, question_started_at = ?, question_ends_at = ?, remaining_ms_when_paused = NULL WHERE id = ?`,
+        ).run(
+          now,
+          firstSlide.type === 'info' ? null : now + Math.max(5, firstSlide.timeLimitSec) * 1000,
+          sessionId,
+        );
       } else if (action === 'pause') {
         if (row.status !== 'question') {
           db.exec('ROLLBACK');
@@ -1425,20 +1503,15 @@ export function createBayomServer() {
           ).run(new Date().toISOString(), sessionId);
         } else {
           const nextSlide = slides[nextIdx];
-          if (nextSlide.type === 'info') {
-            db.prepare(
-              `UPDATE live_sessions SET status = 'question', current_slide_index = ?, question_started_at = ?, question_ends_at = NULL WHERE id = ?`,
-            ).run(nextIdx, Date.now(), sessionId);
-          } else {
-            db.prepare(
-              `UPDATE live_sessions SET status = 'countdown', current_slide_index = ?, question_started_at = NULL, question_ends_at = NULL WHERE id = ?`,
-            ).run(nextIdx, sessionId);
-            db.exec('COMMIT');
-            scheduleCountdownToQuestion(sessionId, nextSlide.timeLimitSec);
-            broadcastSessionState(sessionId);
-            res.json({ state: buildPublicSessionState(sessionId) });
-            return;
-          }
+          const now = Date.now();
+          db.prepare(
+            `UPDATE live_sessions SET status = 'question', current_slide_index = ?, question_started_at = ?, question_ends_at = ?, remaining_ms_when_paused = NULL WHERE id = ?`,
+          ).run(
+            nextIdx,
+            now,
+            nextSlide.type === 'info' ? null : now + Math.max(5, nextSlide.timeLimitSec) * 1000,
+            sessionId,
+          );
         }
       } else if (action === 'finish') {
         db.prepare(
@@ -1944,8 +2017,21 @@ export function createBayomServer() {
   );
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ noServer: true });
   attachWebSocketServer(wss);
+
+  server.on('upgrade', (request, socket, head) => {
+    const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+    if (pathname === '/ws') {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit('connection', ws, request);
+      });
+    }
+  });
+
+  server.on('close', () => {
+    disposeDemoSessionTimers();
+  });
 
   return { app, server, wss };
 }
@@ -1962,8 +2048,14 @@ async function startServer() {
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        ws: { server },
+        hmr: hmrDisabled ? false : true,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

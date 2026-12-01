@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   BarChart3,
@@ -12,10 +13,20 @@ import {
   Trash2,
 } from 'lucide-react';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { CardArtwork } from '../components/CardArtwork';
+import {
+  BAYOM_EASE,
+  BAYOM_SNAPPY_SPRING,
+  MotionCard,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from '../components/MotionPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { BAYOM_TEMPLATES } from '../data/templates';
 import { apiRequest } from '../lib/api';
 import type { Activity, PlanDefinition } from '../types/bayom';
+import hdCardQuiz from '../assets/images/hd_card_quiz_multipla_1796142175181.jpg';
+import hdCardMatching from '../assets/images/hd_card_associacao_1796142175832.jpg';
 
 interface SessionRow {
   id: string;
@@ -60,7 +71,7 @@ export const DashboardHomePage: React.FC = () => {
   return (
     <DashboardLayout
       title={`Olá, ${user?.name?.split(' ')[0] || 'Educador'}`}
-      subtitle="Visão geral das suas atividades, sessões e limites do plano"
+      subtitle="Visão geral das suas atividades e sessões ao vivo"
       actions={
         <Link
           to="/app/atividades/nova"
@@ -72,62 +83,73 @@ export const DashboardHomePage: React.FC = () => {
       }
     >
       <div className="space-y-8">
-        {/* Utilization & Plan Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Atividades ativas</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
-              {activities.length}
-              {limits ? ` / ${limits.maxActiveActivities}` : ''}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Sessões realizadas</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
-              {sessions.length}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-5">
-            <p className="text-xs font-semibold text-[#14251E]/65">Capacidade por sala</p>
-            <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#235C41]">
-              {limits ? `${limits.maxTeamsPerSession} equipes` : '—'}
-            </p>
-          </div>
-        </div>
+        {/* Utilization Strip */}
+        <MotionStaggerGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4" stagger={0.05}>
+          <MotionStaggerItem>
+            <MotionCard className="bg-white rounded-xl border border-[#14251E]/12 p-5 h-full">
+              <p className="text-xs font-semibold text-[#14251E]/65">Atividades criadas</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
+                {activities.length}
+              </p>
+            </MotionCard>
+          </MotionStaggerItem>
+          <MotionStaggerItem>
+            <MotionCard className="bg-white rounded-xl border border-[#14251E]/12 p-5 h-full">
+              <p className="text-xs font-semibold text-[#14251E]/65">Sessões realizadas</p>
+              <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-[#102E24]">
+                {sessions.length}
+              </p>
+            </MotionCard>
+          </MotionStaggerItem>
+          <MotionStaggerItem>
+            <MotionCard className="bg-white rounded-xl border border-[#14251E]/12 p-5 h-full">
+              <p className="text-xs font-semibold text-[#14251E]/65">Recursos básicos</p>
+              <p className="mt-2 font-display text-2xl font-bold text-[#235C41]">
+                {limits ? '100% gratuito' : '100% gratuito'}
+              </p>
+            </MotionCard>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
 
         {/* Quick Shortcuts */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Link
-            to="/app/atividades/nova"
-            className="p-4 rounded-xl bg-[#102E24] text-white flex items-center gap-3 hover:bg-[#235C41] transition-colors"
-          >
-            <FilePlus2 className="w-5 h-5 text-[#C5E5A0] shrink-0" />
-            <div>
-              <p className="font-display font-bold text-sm">Nova atividade do zero</p>
-              <p className="text-xs text-white/75">9 formatos e gerador por IA</p>
-            </div>
-          </Link>
-          <Link
-            to="/app/modelos"
-            className="p-4 rounded-xl bg-white border border-[#14251E]/12 flex items-center gap-3 hover:border-[#235C41] transition-colors"
-          >
-            <BookOpen className="w-5 h-5 text-[#235C41] shrink-0" />
-            <div>
-              <p className="font-display font-bold text-sm text-[#102E24]">Modelos prontos</p>
-              <p className="text-xs text-[#14251E]/70">Clonar e aplicar em minutos</p>
-            </div>
-          </Link>
-          <Link
-            to="/app/relatorios"
-            className="p-4 rounded-xl bg-white border border-[#14251E]/12 flex items-center gap-3 hover:border-[#235C41] transition-colors"
-          >
-            <BarChart3 className="w-5 h-5 text-[#235C41] shrink-0" />
-            <div>
-              <p className="font-display font-bold text-sm text-[#102E24]">Relatórios e CSV</p>
-              <p className="text-xs text-[#14251E]/70">Analise acertos por turma</p>
-            </div>
-          </Link>
-        </div>
+        <MotionStaggerGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4" stagger={0.05}>
+          <MotionStaggerItem>
+            <Link
+              to="/app/atividades/nova"
+              className="p-4 rounded-xl bg-[#102E24] text-white flex items-center gap-3 hover:bg-[#235C41] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <FilePlus2 className="w-5 h-5 text-[#C5E5A0] shrink-0" />
+              <div>
+                <p className="font-display font-bold text-sm">Nova atividade do zero</p>
+                <p className="text-xs text-white/75">9 formatos e gerador por IA</p>
+              </div>
+            </Link>
+          </MotionStaggerItem>
+          <MotionStaggerItem>
+            <Link
+              to="/app/modelos"
+              className="p-4 rounded-xl bg-white border border-[#14251E]/12 flex items-center gap-3 hover:border-[#235C41] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <BookOpen className="w-5 h-5 text-[#235C41] shrink-0" />
+              <div>
+                <p className="font-display font-bold text-sm text-[#102E24]">Modelos prontos</p>
+                <p className="text-xs text-[#14251E]/70">Clonar e aplicar em minutos</p>
+              </div>
+            </Link>
+          </MotionStaggerItem>
+          <MotionStaggerItem>
+            <Link
+              to="/app/relatorios"
+              className="p-4 rounded-xl bg-white border border-[#14251E]/12 flex items-center gap-3 hover:border-[#235C41] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <BarChart3 className="w-5 h-5 text-[#235C41] shrink-0" />
+              <div>
+                <p className="font-display font-bold text-sm text-[#102E24]">Relatórios e CSV</p>
+                <p className="text-xs text-[#14251E]/70">Analise acertos por turma</p>
+              </div>
+            </Link>
+          </MotionStaggerItem>
+        </MotionStaggerGrid>
 
         {/* Recent Activities */}
         <section className="space-y-3">
@@ -330,24 +352,33 @@ export const ActivitiesListPage: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="flex items-center gap-1 p-1 rounded-lg bg-white border border-[#14251E]/15">
-            <button
-              type="button"
-              onClick={() => setArchivedTab(false)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                !archivedTab ? 'bg-[#102E24] text-white' : 'text-[#14251E]/75'
-              }`}
-            >
-              Ativas
-            </button>
-            <button
-              type="button"
-              onClick={() => setArchivedTab(true)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                archivedTab ? 'bg-[#102E24] text-white' : 'text-[#14251E]/75'
-              }`}
-            >
-              Arquivadas
-            </button>
+            {(
+              [
+                { archived: false, label: 'Ativas' },
+                { archived: true, label: 'Arquivadas' },
+              ] as const
+            ).map((t) => {
+              const active = archivedTab === t.archived;
+              return (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => setArchivedTab(t.archived)}
+                  className={`relative px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    active ? 'text-white' : 'text-[#14251E]/75 hover:text-[#102E24]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="activities-tab-pill"
+                      transition={BAYOM_SNAPPY_SPRING}
+                      className="absolute inset-0 rounded-md bg-[#102E24]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex gap-2.5 flex-1 sm:max-w-md">
@@ -373,12 +404,20 @@ export const ActivitiesListPage: React.FC = () => {
           </div>
         </div>
 
-        {activities.length === 0 ? (
-          <div className="bg-white rounded-xl border border-[#14251E]/12 p-8 text-center">
-            <p className="text-sm text-[#14251E]/75">Nenhuma atividade encontrada nesta visualização.</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-xl border border-[#14251E]/12 divide-y divide-[#14251E]/10">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={archivedTab ? 'archived' : 'active'}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: BAYOM_EASE }}
+          >
+            {activities.length === 0 ? (
+              <div className="bg-white rounded-xl border border-[#14251E]/12 p-8 text-center">
+                <p className="text-sm text-[#14251E]/75">Nenhuma atividade encontrada nesta visualização.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-xl border border-[#14251E]/12 divide-y divide-[#14251E]/10">
             {activities.map((act) => (
               <div
                 key={act.id}
@@ -440,36 +479,52 @@ export const ActivitiesListPage: React.FC = () => {
                 </div>
               </div>
             ))}
-          </div>
-        )}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/60 p-4">
-          <div className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold text-[#102E24]">Confirmar exclusão</h3>
-            <p className="text-sm text-[#14251E]/75">
-              Deseja excluir permanentemente <strong>{confirmDelete.title}</strong>? Esta ação não pode ser desfeita.
-            </p>
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(null)}
-                className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="flex-1 py-2.5 rounded-lg bg-red-700 text-white text-sm font-semibold"
-              >
-                Excluir
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirmDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/60 backdrop-blur-xs p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={{ duration: 0.18, ease: BAYOM_EASE }}
+              className="w-full max-w-sm bg-white rounded-xl p-6 space-y-4 shadow-xl"
+            >
+              <h3 className="font-display text-lg font-bold text-[#102E24]">Confirmar exclusão</h3>
+              <p className="text-sm text-[#14251E]/75">
+                Deseja excluir permanentemente <strong>{confirmDelete.title}</strong>? Esta ação não pode ser desfeita.
+              </p>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(null)}
+                  className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="flex-1 py-2.5 rounded-lg bg-red-700 text-white text-sm font-semibold cursor-pointer"
+                >
+                  Excluir
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </DashboardLayout>
   );
 };
@@ -477,13 +532,19 @@ export const ActivitiesListPage: React.FC = () => {
 export const TemplatesPage: React.FC = () => {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [roundCounts, setRoundCounts] = useState<Record<string, number>>({});
+  const [shuffleKeys, setShuffleKeys] = useState<Record<string, number>>({});
 
-  const cloneTemplate = async (templateId: string) => {
+  const cloneTemplate = async (templateId: string, defaultLength: number) => {
     setError(null);
+    const count = roundCounts[templateId] || defaultLength;
     try {
       const res = await apiRequest<{ activity: Activity }>(
         `/api/templates/${templateId}/clone`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          body: JSON.stringify({ count }),
+        },
       );
       navigate(`/app/atividades/${res.activity.id}/editor`);
     } catch (err) {
@@ -502,29 +563,105 @@ export const TemplatesPage: React.FC = () => {
             {error}
           </div>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {BAYOM_TEMPLATES.map((tpl) => (
-            <div
-              key={tpl.id}
-              className="bg-white rounded-xl border border-[#14251E]/12 p-6 flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#235C41]">
-                  {tpl.category} · {tpl.grade} · {tpl.slides.length} slides
-                </p>
-                <h2 className="font-display text-lg font-bold text-[#102E24]">{tpl.title}</h2>
-                <p className="text-sm text-[#14251E]/75">{tpl.description}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => cloneTemplate(tpl.id)}
-                className="w-full py-2.5 rounded-lg bg-[#235C41] text-white text-sm font-semibold hover:bg-[#102E24] cursor-pointer"
-              >
-                Usar este modelo
-              </button>
-            </div>
-          ))}
-        </div>
+        <MotionStaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {BAYOM_TEMPLATES.map((tpl) => {
+            const templateCoverMap: Record<string, { src: string; alt: string; bg: string }> = {
+              'tpl-educacao-fisica-esportes': {
+                src: hdCardQuiz,
+                alt: 'Ilustração temática de esportes e educação física',
+                bg: '#235C41',
+              },
+              'tpl-biomas-brasil': {
+                src: hdCardMatching,
+                alt: 'Ilustração de associação entre folha, água e sol para o modelo de biomas brasileiros',
+                bg: '#5B7C5E',
+              },
+              'tpl-geometria-plana': {
+                src: hdCardQuiz,
+                alt: 'Ilustração de quadro com alternativas visuais para desafios em sala',
+                bg: '#7FA37B',
+              },
+              'tpl-checkin-colaborativo': {
+                src: '/assets/cards/nuvem_palavras.jpg',
+                alt: 'Ilustração de painel colaborativo com nuvem de palavras e cartões da turma',
+                bg: '#5B7C5E',
+              },
+              'tpl-sistema-solar': {
+                src: '/assets/cards/ordenacao.jpg',
+                alt: 'Ilustração de ordenação em sequência lógica de etapas educativas',
+                bg: '#8CA874',
+              },
+            };
+            const cover = templateCoverMap[tpl.id];
+            const currentCount = roundCounts[tpl.id] || tpl.slides.length;
+            return (
+              <MotionStaggerItem key={tpl.id}>
+                <MotionCard className="bayom-glass rounded-3xl overflow-hidden flex flex-col justify-between h-full">
+                  {cover && (
+                    <CardArtwork
+                      src={cover.src}
+                      alt={cover.alt}
+                      bgColor={cover.bg}
+                      className="aspect-[4/3] w-full border-b border-white/60"
+                    />
+                  )}
+                  <div className="p-6 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-[#235C41]">
+                        {tpl.category} · {tpl.grade} · {tpl.slides.length} rodadas disponíveis
+                      </p>
+                      <h2 className="font-display text-lg font-bold text-[#102E24]">{tpl.title}</h2>
+                      <p className="text-sm text-[#14251E]/80">{tpl.description}</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-white border border-[#14251E]/10 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#102E24]">
+                        <span>Quantidade de rodadas:</span>
+                        <select
+                          value={currentCount}
+                          onChange={(e) =>
+                            setRoundCounts((prev) => ({
+                              ...prev,
+                              [tpl.id]: Number(e.target.value),
+                            }))
+                          }
+                          aria-label="Quantidade de rodadas para o modelo"
+                          className="px-2.5 py-1 rounded-lg border border-[#14251E]/20 bg-[#F5F5EB] font-mono text-xs font-bold text-[#235C41]"
+                        >
+                          {Array.from({ length: tpl.slides.length }, (_, i) => i + 1).map((n) => (
+                            <option key={n} value={n}>
+                              {n} {n === 1 ? 'rodada' : 'rodadas'}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShuffleKeys((prev) => ({
+                            ...prev,
+                            [tpl.id]: (prev[tpl.id] || 0) + 1,
+                          }))
+                        }
+                        className="w-full py-1.5 rounded-lg border border-[#235C41]/30 text-xs font-semibold text-[#235C41] hover:bg-[#C5E5A0]/20 transition-colors cursor-pointer"
+                      >
+                        Sortear novas perguntas aleatórias
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => cloneTemplate(tpl.id, tpl.slides.length)}
+                      className="w-full py-3 rounded-xl bg-[#235C41] text-white text-sm font-semibold hover:bg-[#102E24] active:scale-[0.98] transition-all cursor-pointer shadow-md"
+                    >
+                      Usar este modelo ({currentCount} rodadas)
+                    </button>
+                  </div>
+                </MotionCard>
+              </MotionStaggerItem>
+            );
+          })}
+        </MotionStaggerGrid>
       </div>
     </DashboardLayout>
   );

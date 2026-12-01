@@ -1,25 +1,72 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BAYOM_EASE, BAYOM_SNAPPY_SPRING, BAYOM_SPRING } from '../components/MotionPrimitives';
 import {
   ArrowDown,
   ArrowUp,
   Check,
   CheckCircle2,
   Clock,
+  Lightbulb,
   PauseCircle,
+  Shuffle,
   Trophy,
   Users,
   Wifi,
   XCircle,
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
-import { AvatarPickerModal } from '../components/AvatarPickerModal';
 import { BrandMark } from '../components/BrandMark';
+import { SoundToggleButton } from '../components/SoundControls';
+import { WaitingRoundVideo } from '../components/WaitingRoundVideo';
 import { BAYOM_AVATARS } from '../data/avatars';
 import { useSessionSocket } from '../hooks/useSessionSocket';
 import { apiRequest } from '../lib/api';
+import { playCorrect, playWrong } from '../lib/sound';
 import type { LiveSessionPublicState } from '../types/bayom';
+
+const TEAM_NAME_IDEAS = [
+  'Esquadrão Cometa',
+  'Falcões do Saber',
+  'Guardiões da Mata',
+  'Mentes Curiosas',
+  'Turma Relâmpago',
+  'Lince Estratégico',
+  'Tropa Estelar',
+  'Feras da Lógica',
+  'Navegadores do Sul',
+  'Estrelas do Norte',
+  'Pioneiros do Cerrado',
+  'Brigada Solar',
+  'Exploradores Ágeis',
+  'Clube da Bússola',
+  'Equipe Horizonte',
+  'Dragões de Papel',
+  'Alcateia Criativa',
+  'Corujas Noturnas',
+  'Raio Verde',
+  'Núcleo Alfa',
+  'Vento Leste',
+  'Fênix Dourada',
+  'Maré Brava',
+  'Tribo Sabedoria',
+];
+
+function pickRandomUnusedAvatar(usedIds: string[], excludeCurrentId?: string): string {
+  const usedSet = new Set(usedIds);
+  const available = BAYOM_AVATARS.filter(
+    (a) => !usedSet.has(a.id) && (!excludeCurrentId || a.id !== excludeCurrentId),
+  );
+  const fallbackPool = BAYOM_AVATARS.filter((a) => !usedSet.has(a.id));
+  const pool =
+    available.length > 0
+      ? available
+      : fallbackPool.length > 0
+        ? fallbackPool
+        : BAYOM_AVATARS;
+  return pool[Math.floor(Math.random() * pool.length)]?.id || BAYOM_AVATARS[0].id;
+}
 
 export const PlayJoinPage: React.FC = () => {
   const { pin: paramPin } = useParams<{ pin?: string }>();
@@ -32,11 +79,16 @@ export const PlayJoinPage: React.FC = () => {
     activityTitle: string;
     competitionMode: string;
     locked: boolean;
+    usedAvatarIds?: string[];
+    usedNicknames?: string[];
   } | null>(null);
 
   const [nickname, setNickname] = useState('');
-  const [avatarId, setAvatarId] = useState(BAYOM_AVATARS[0].id);
-  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [avatarId, setAvatarId] = useState(() => pickRandomUnusedAvatar([]));
+  const [shuffleCount, setShuffleCount] = useState(0);
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  const [ideasSeed, setIdeasSeed] = useState(0);
+  const [ideaPulse, setIdeaPulse] = useState(false);
   const [teamAction, setTeamAction] = useState<'create' | 'join'>('create');
   const [teamCodeInput, setTeamCodeInput] = useState('');
 
@@ -55,8 +107,9 @@ export const PlayJoinPage: React.FC = () => {
   const [draftText, setDraftText] = useState('');
   const [draftScale, setDraftScale] = useState<number>(3);
   const [nowMs, setNowMs] = useState(Date.now());
+  const lastRevealSoundKey = useRef<string | null>(null);
 
-  const { state, setState, connectionState } = useSessionSocket({
+  const { state, setState, connectionState, refresh } = useSessionSocket({
     sessionId,
     role: 'participant',
     token: participantToken,
@@ -92,30 +145,41 @@ export const PlayJoinPage: React.FC = () => {
           activityTitle: string;
           competitionMode: string;
           locked: boolean;
+          usedAvatarIds?: string[];
+          usedNicknames?: string[];
         }>(`/api/sessions/lookup/${paramPin}`);
         setLookupInfo(info);
+        setAvatarId(pickRandomUnusedAvatar(info.usedAvatarIds || []));
 
         if (saved?.participantToken) {
-          const rejoined = await apiRequest<{
-            sessionId: string;
-            participantId: string;
-            participantToken: string;
-            teamCode: string | null;
-            state: LiveSessionPublicState;
-          }>('/api/sessions/join', {
-            method: 'POST',
-            body: JSON.stringify({
-              pin: paramPin,
-              nickname: 'Reconexao',
-              avatarId: BAYOM_AVATARS[0].id,
-              participantToken: saved.participantToken,
-            }),
-          });
-          setSessionId(rejoined.sessionId);
-          setParticipantId(rejoined.participantId);
-          setParticipantToken(rejoined.participantToken);
-          setMyTeamCode(rejoined.teamCode);
-          setState(rejoined.state);
+          try {
+            const rejoined = await apiRequest<{
+              sessionId: string;
+              participantId: string;
+              participantToken: string;
+              teamCode: string | null;
+              state: LiveSessionPublicState;
+            }>('/api/sessions/join', {
+              method: 'POST',
+              body: JSON.stringify({
+                pin: paramPin,
+                nickname: 'Reconexao',
+                avatarId: BAYOM_AVATARS[0].id,
+                participantToken: saved.participantToken,
+              }),
+            });
+            setSessionId(rejoined.sessionId);
+            setParticipantId(rejoined.participantId);
+            setParticipantToken(rejoined.participantToken);
+            setMyTeamCode(rejoined.teamCode);
+            setState(rejoined.state);
+          } catch {
+            try {
+              sessionStorage.removeItem(savedKey);
+            } catch {
+              // ignore
+            }
+          }
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Sala não encontrada.');
@@ -140,14 +204,14 @@ export const PlayJoinPage: React.FC = () => {
     }
   }, [activeSlide?.id, activeSlide?.type]);
 
-  const handleLookupPin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const lookupPinAndOpen = async (rawPin: string) => {
     setError(null);
-    const cleanPin = pinInput.replace(/\D/g, '').slice(0, 6);
+    const cleanPin = rawPin.replace(/\D/g, '').slice(0, 6);
     if (!/^\d{6}$/.test(cleanPin)) {
       setError('Digite o PIN numérico de 6 dígitos fornecido pelo aplicador.');
       return;
     }
+    setPinInput(cleanPin);
     setLoading(true);
     try {
       const info = await apiRequest<{
@@ -156,14 +220,22 @@ export const PlayJoinPage: React.FC = () => {
         activityTitle: string;
         competitionMode: string;
         locked: boolean;
+        usedAvatarIds?: string[];
+        usedNicknames?: string[];
       }>(`/api/sessions/lookup/${cleanPin}`);
       setLookupInfo(info);
+      setAvatarId(pickRandomUnusedAvatar(info.usedAvatarIds || []));
       navigate(`/jogar/${cleanPin}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'PIN inválido.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLookupPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await lookupPinAndOpen(pinInput);
   };
 
   const handleJoinSession = async (e: React.FormEvent) => {
@@ -222,6 +294,10 @@ export const PlayJoinPage: React.FC = () => {
           answer: answerValue,
         }),
       });
+      void refresh();
+      window.setTimeout(() => {
+        void refresh();
+      }, 1900);
     } catch (err) {
       setSubmittedAnswers((prev) => {
         const copy = { ...prev };
@@ -245,23 +321,87 @@ export const PlayJoinPage: React.FC = () => {
     return Math.max(0, Math.ceil((state.questionEndsAt - nowMs) / 1000));
   }, [state?.questionEndsAt, state?.status, state?.remainingMsWhenPaused, nowMs]);
 
+  const hasAnsweredCurrent = activeSlide
+    ? submittedAnswers[activeSlide.id] !== undefined
+    : false;
+
+  const isAnswerCorrectOnReveal = useMemo(() => {
+    if (!state || !activeSlide || !state.revealData || !hasAnsweredCurrent) return null;
+    const ans = submittedAnswers[activeSlide.id];
+    const corr = state.revealData.correctAnswer;
+    if (corr === null || corr === undefined) return null;
+    if (activeSlide.type === 'multiple_choice' || activeSlide.type === 'true_false') {
+      return String(ans) === String(corr);
+    }
+    if (activeSlide.type === 'ordering' && Array.isArray(corr) && Array.isArray(ans)) {
+      return corr.length === ans.length && corr.every((v, i) => String(v) === String(ans[i]));
+    }
+    if (activeSlide.type === 'matching' && Array.isArray(corr) && typeof ans === 'object' && ans) {
+      return (corr as Array<{ id: string; right: string }>).every(
+        (p) => (ans as Record<string, string>)[p.id] === p.right,
+      );
+    }
+    return null;
+  }, [state, activeSlide, hasAnsweredCurrent, submittedAnswers]);
+
+  useEffect(() => {
+    if (!state || state.status !== 'reveal' || !activeSlide) return;
+    if (isAnswerCorrectOnReveal === null) return;
+    const key = `${activeSlide.id}-${state.currentSlideIndex}`;
+    if (lastRevealSoundKey.current === key) return;
+    lastRevealSoundKey.current = key;
+    if (isAnswerCorrectOnReveal) {
+      playCorrect();
+    } else {
+      playWrong();
+    }
+  }, [state, activeSlide, isAnswerCorrectOnReveal]);
+
+  const suggestedNames = useMemo(() => {
+    const taken = new Set((lookupInfo?.usedNicknames || []).map((n) => n.trim().toLowerCase()));
+    const available = TEAM_NAME_IDEAS.filter((n) => !taken.has(n.toLowerCase()));
+    const pool = available.length > 0 ? available : TEAM_NAME_IDEAS;
+    const offset = (ideasSeed * 6) % pool.length;
+    const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
+    return rotated.slice(0, 6);
+  }, [lookupInfo?.usedNicknames, ideasSeed]);
+
   // ========== NOT JOINED YET ==========
   if (!sessionId || !state) {
     return (
-      <div className="min-h-screen bg-[#F5F5EB] text-[#14251E] flex flex-col">
-        <header className="px-4 sm:px-6 h-16 flex items-center justify-between border-b border-[#14251E]/10 bg-white">
-          <Link to="/">
-            <BrandMark variant="dark" size={26} />
-          </Link>
-          <Link to="/" className="text-xs font-semibold text-[#235C41] hover:underline">
-            Voltar ao início
-          </Link>
+      <div className="min-h-screen bayom-meadow-canvas text-[#14251E] flex flex-col">
+        <header className="px-4 sm:px-6 pt-3">
+          <div className="max-w-3xl mx-auto px-4 h-14 rounded-full bayom-glass flex items-center justify-between">
+            <Link to="/">
+              <BrandMark variant="dark" size={24} />
+            </Link>
+            <div className="flex items-center gap-2.5">
+              <SoundToggleButton variant="dark" />
+              <Link to="/" className="text-xs font-semibold text-[#235C41] hover:underline">
+                Voltar ao início
+              </Link>
+            </div>
+          </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-[#14251E]/15 p-6 sm:p-8 space-y-6">
-            {!lookupInfo ? (
-              <form onSubmit={handleLookupPin} className="space-y-5">
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.28, ease: BAYOM_EASE }}
+            className="w-full max-w-md bayom-glass rounded-3xl p-6 sm:p-8 space-y-6"
+          >
+            <AnimatePresence mode="wait">
+              {!lookupInfo ? (
+                <motion.form
+                  key="pin-step"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.18, ease: BAYOM_EASE }}
+                  onSubmit={handleLookupPin}
+                  className="space-y-5"
+                >
                 <div>
                   <h1 className="font-display text-2xl font-extrabold text-[#102E24]">
                     Participar de uma atividade
@@ -297,13 +437,43 @@ export const PlayJoinPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3.5 rounded-xl bg-[#235C41] text-white font-bold text-base hover:bg-[#102E24] transition-colors cursor-pointer disabled:opacity-60"
+                  className="w-full py-3.5 rounded-xl bg-[#090D0B] text-white font-bold text-base hover:bg-[#1A241F] transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {loading ? 'Buscando sala...' : 'Continuar'}
                 </button>
-              </form>
-            ) : (
-              <form onSubmit={handleJoinSession} className="space-y-5">
+
+                <div className="p-4 rounded-2xl bg-[#090D0B] text-white border border-white/15 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#C5E5A0]">
+                      Novo jogo demo · 10 rodadas ao vivo
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 font-mono text-xs font-bold tracking-wider text-white">
+                      PIN 752840
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/75 leading-relaxed">
+                    Partida demonstrativa com 10 perguntas variadas, equipes simuladas, efeitos sonoros e pódio final.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => lookupPinAndOpen('752840')}
+                    className="w-full py-2.5 rounded-xl bg-[#C5E5A0] text-[#090D0B] text-xs font-bold hover:bg-white transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    Entrar no novo jogo demo (752840)
+                  </button>
+                </div>
+                </motion.form>
+              ) : (
+                <motion.form
+                  key="join-step"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.18, ease: BAYOM_EASE }}
+                  onSubmit={handleJoinSession}
+                  className="space-y-5"
+                >
                 <div>
                   <p className="text-xs font-mono font-semibold text-[#235C41]">
                     Sala {lookupInfo.pin}
@@ -320,37 +490,183 @@ export const PlayJoinPage: React.FC = () => {
                 )}
 
                 <div className="flex items-center gap-4 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
-                  <AvatarIllustration avatarId={avatarId} size={64} />
+                  <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={avatarId}
+                        initial={{ opacity: 0, scale: 0.78, rotate: -10 }}
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        exit={{ opacity: 0, scale: 0.8, rotate: 10 }}
+                        transition={BAYOM_SNAPPY_SPRING}
+                      >
+                        <AvatarIllustration avatarId={avatarId} size={64} />
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs text-[#14251E]/70">Mascote selecionado</p>
-                    <p className="text-sm font-bold text-[#102E24] truncate">
-                      {BAYOM_AVATARS.find((a) => a.id === avatarId)?.name}
+                    <p className="text-[11px] font-semibold text-[#235C41]">
+                      Mascote sorteado aleatoriamente
+                    </p>
+                    <AnimatePresence mode="wait">
+                      <motion.p
+                        key={avatarId}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.14, ease: BAYOM_EASE }}
+                        className="text-sm font-bold text-[#102E24] truncate"
+                      >
+                        {BAYOM_AVATARS.find((a) => a.id === avatarId)?.name}
+                      </motion.p>
+                    </AnimatePresence>
+                    <p className="text-[11px] text-[#14251E]/65">
+                      Exclusivo no grupo · Biblioteca oficial Bayom
                     </p>
                     <button
                       type="button"
-                      onClick={() => setAvatarModalOpen(true)}
-                      className="mt-1 text-xs font-semibold text-[#235C41] hover:underline cursor-pointer"
+                      onClick={() => {
+                        setShuffleCount((c) => c + 1);
+                        setAvatarId((prev) =>
+                          pickRandomUnusedAvatar(lookupInfo.usedAvatarIds || [], prev),
+                        );
+                      }}
+                      className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#235C41] hover:underline cursor-pointer"
                     >
-                      Escolher entre 50 mascotes
+                      <motion.span
+                        animate={{ rotate: shuffleCount * 180 }}
+                        transition={BAYOM_SNAPPY_SPRING}
+                        className="inline-flex"
+                      >
+                        <Shuffle className="w-3.5 h-3.5" />
+                      </motion.span>
+                      Sortear outro mascote
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="nickname-input" className="block text-sm font-semibold text-[#14251E] mb-1.5">
-                    Nome fictício da equipe ou apelido
-                  </label>
-                  <input
-                    id="nickname-input"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={28}
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="Ex.: Equipe Águia Sul"
-                    className="w-full px-3.5 py-3 rounded-xl border border-[#14251E]/20 text-base"
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="nickname-input" className="block text-sm font-semibold text-[#14251E]">
+                      Nome fictício da equipe ou apelido
+                    </label>
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => {
+                        setIdeasOpen((prev) => !prev);
+                        if (!ideasOpen) setIdeasSeed((s) => s + 1);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#C5E5A0]/55 border border-[#235C41]/25 text-xs font-bold text-[#102E24] hover:bg-[#C5E5A0] transition-colors cursor-pointer"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 text-[#235C41]" />
+                      Sem ideias?
+                    </motion.button>
+                  </div>
+                  <motion.div
+                    animate={
+                      ideaPulse
+                        ? { scale: [1, 1.015, 1] }
+                        : { scale: 1 }
+                    }
+                    transition={{ duration: 0.25, ease: BAYOM_EASE }}
+                  >
+                    <input
+                      id="nickname-input"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={28}
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      placeholder="Ex.: Esquadrão Cometa"
+                      className={`w-full px-3.5 py-3 rounded-xl border text-base transition-colors ${
+                        ideaPulse
+                          ? 'border-[#235C41] ring-2 ring-[#C5E5A0] bg-[#F5F5EB]/60'
+                          : 'border-[#14251E]/20 bg-white'
+                      }`}
+                    />
+                  </motion.div>
+
+                  <AnimatePresence initial={false}>
+                    {ideasOpen && (
+                      <motion.div
+                        key="ideas-drawer"
+                        initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                        transition={{ duration: 0.2, ease: BAYOM_EASE }}
+                        className="mt-2.5 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#235C41]/20 space-y-2.5 overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[#235C41]">
+                            Toque em uma sugestão para usar:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setIdeasSeed((s) => s + 1)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#102E24] hover:text-[#235C41] cursor-pointer"
+                          >
+                            <motion.span
+                              animate={{ rotate: ideasSeed * 180 }}
+                              transition={BAYOM_SNAPPY_SPRING}
+                              className="inline-flex"
+                            >
+                              <Shuffle className="w-3 h-3" />
+                            </motion.span>
+                            Outras ideias
+                          </button>
+                        </div>
+                        <AnimatePresence mode="wait">
+                          <motion.div
+                            key={ideasSeed}
+                            initial="hidden"
+                            animate="visible"
+                            exit="exit"
+                            variants={{
+                              hidden: {},
+                              visible: {
+                                transition: { staggerChildren: 0.035 },
+                              },
+                              exit: {
+                                opacity: 0,
+                                y: -4,
+                                transition: { duration: 0.12, ease: BAYOM_EASE },
+                              },
+                            }}
+                            className="flex flex-wrap gap-1.5"
+                          >
+                            {suggestedNames.map((idea) => (
+                              <motion.button
+                                key={idea}
+                                type="button"
+                                variants={{
+                                  hidden: { opacity: 0, y: 8, scale: 0.92 },
+                                  visible: {
+                                    opacity: 1,
+                                    y: 0,
+                                    scale: 1,
+                                    transition: BAYOM_SNAPPY_SPRING,
+                                  },
+                                }}
+                                whileHover={{ y: -2, scale: 1.03 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={() => {
+                                  setNickname(idea);
+                                  setIdeasOpen(false);
+                                  setIdeaPulse(true);
+                                  window.setTimeout(() => setIdeaPulse(false), 550);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-white border border-[#14251E]/15 text-xs font-semibold text-[#102E24] hover:border-[#235C41] hover:bg-[#C5E5A0]/40 transition-colors cursor-pointer"
+                              >
+                                {idea}
+                              </motion.button>
+                            ))}
+                          </motion.div>
+                        </AnimatePresence>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 {lookupInfo.competitionMode === 'multidevice_team' && (
@@ -358,40 +674,52 @@ export const PlayJoinPage: React.FC = () => {
                     <p className="text-xs font-semibold text-[#102E24]">
                       Modo equipe multidispositivo
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setTeamAction('create')}
-                        className={`py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                          teamAction === 'create'
-                            ? 'bg-[#235C41] text-white'
-                            : 'bg-white border border-[#14251E]/15'
-                        }`}
-                      >
-                        Criar nova equipe
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTeamAction('join')}
-                        className={`py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                          teamAction === 'join'
-                            ? 'bg-[#235C41] text-white'
-                            : 'bg-white border border-[#14251E]/15'
-                        }`}
-                      >
-                        Entrar por código
-                      </button>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white border border-[#14251E]/12">
+                      {(
+                        [
+                          { id: 'create', label: 'Criar nova equipe' },
+                          { id: 'join', label: 'Entrar por código' },
+                        ] as const
+                      ).map((tab) => {
+                        const active = teamAction === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setTeamAction(tab.id)}
+                            className={`relative py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                              active ? 'text-white' : 'text-[#14251E]/75 hover:text-[#102E24]'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="join-team-tab"
+                                transition={BAYOM_SNAPPY_SPRING}
+                                className="absolute inset-0 rounded-lg bg-[#235C41]"
+                              />
+                            )}
+                            <span className="relative z-10">{tab.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    {teamAction === 'join' && (
-                      <input
-                        type="text"
-                        value={teamCodeInput}
-                        onChange={(e) => setTeamCodeInput(e.target.value.toUpperCase())}
-                        placeholder="Código da equipe (ex.: A4F9)"
-                        maxLength={8}
-                        className="w-full px-3 py-2 rounded-lg bg-white border border-[#14251E]/20 font-mono text-sm uppercase"
-                      />
-                    )}
+                    <AnimatePresence>
+                      {teamAction === 'join' && (
+                        <motion.input
+                          key="team-code-field"
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: BAYOM_EASE }}
+                          type="text"
+                          value={teamCodeInput}
+                          onChange={(e) => setTeamCodeInput(e.target.value.toUpperCase())}
+                          placeholder="Código da equipe (ex.: A4F9)"
+                          maxLength={8}
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-[#14251E]/20 font-mono text-sm uppercase"
+                        />
+                      )}
+                    </AnimatePresence>
                   </div>
                 )}
 
@@ -414,72 +742,47 @@ export const PlayJoinPage: React.FC = () => {
                     {loading ? 'Entrando...' : 'Entrar na sala'}
                   </button>
                 </div>
-              </form>
-            )}
-          </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </motion.div>
         </main>
 
-        <AvatarPickerModal
-          open={avatarModalOpen}
-          selectedId={avatarId}
-          onSelect={(id) => setAvatarId(id)}
-          onClose={() => setAvatarModalOpen(false)}
-        />
       </div>
     );
   }
 
   // ========== CONNECTED TO LIVE SESSION ==========
-  const hasAnsweredCurrent = activeSlide
-    ? submittedAnswers[activeSlide.id] !== undefined
-    : false;
-
-  const isAnswerCorrectOnReveal = (() => {
-    if (!activeSlide || !state.revealData || !hasAnsweredCurrent) return null;
-    const ans = submittedAnswers[activeSlide.id];
-    const corr = state.revealData.correctAnswer;
-    if (corr === null || corr === undefined) return null;
-    if (activeSlide.type === 'multiple_choice' || activeSlide.type === 'true_false') {
-      return String(ans) === String(corr);
-    }
-    if (activeSlide.type === 'ordering' && Array.isArray(corr) && Array.isArray(ans)) {
-      return corr.length === ans.length && corr.every((v, i) => String(v) === String(ans[i]));
-    }
-    if (activeSlide.type === 'matching' && Array.isArray(corr) && typeof ans === 'object' && ans) {
-      return (corr as Array<{ id: string; right: string }>).every(
-        (p) => (ans as Record<string, string>)[p.id] === p.right,
-      );
-    }
-    return null;
-  })();
-
   return (
-    <div className="min-h-screen bg-[#102E24] text-[#F5F5EB] flex flex-col">
-      {/* Compact Participant Top Bar */}
-      <header className="px-4 py-3 bg-[#14251E] border-b border-white/10 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {me && <AvatarIllustration avatarId={me.avatarId} size={36} />}
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-white truncate">
-              {me?.nickname || nickname}
-            </p>
-            <p className="text-[11px] text-[#C5E5A0] font-mono tabular-nums">
-              PIN {state.pin}
-              {myTeamCode ? ` · Equipe ${myTeamCode}` : ''}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <span className="inline-flex items-center gap-1 text-xs text-white/75">
-            <Wifi className="w-3.5 h-3.5 text-[#C5E5A0]" />
-            {connectionState === 'connected' ? 'Ao vivo' : 'Reconectando'}
-          </span>
-          {state.rankingEnabled && (
-            <div className="px-3 py-1 rounded-lg bg-[#235C41] text-white font-mono tabular-nums text-sm font-bold">
-              {me?.score ?? 0} pts
+    <div className="min-h-screen bayom-mobile-sky text-[#14251E] flex flex-col">
+      {/* Compact Participant Floating Capsule Bar (Reference 2 style) */}
+      <header className="px-3 sm:px-6 pt-3">
+        <div className="max-w-2xl mx-auto px-3.5 py-2 rounded-full bg-white/92 backdrop-blur-xl border border-white shadow-md flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {me && <AvatarIllustration avatarId={me.avatarId} size={34} />}
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#102E24] truncate">
+                {me?.nickname || nickname}
+              </p>
+              <p className="text-[11px] text-[#235C41] font-mono tabular-nums">
+                PIN {state.pin}
+                {myTeamCode ? ` · Equipe ${myTeamCode}` : ''}
+              </p>
             </div>
-          )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <SoundToggleButton variant="dark" className="w-8 h-8" />
+            <span className="inline-flex items-center gap-1 text-xs text-[#14251E]/75 font-medium">
+              <Wifi className="w-3.5 h-3.5 text-[#235C41]" />
+              {connectionState === 'connected' ? 'Ao vivo' : 'Reconectando'}
+            </span>
+            {state.rankingEnabled && (
+              <div className="px-3 py-1 rounded-full bg-[#102E24] text-white font-mono tabular-nums text-xs sm:text-sm font-bold">
+                {me?.score ?? 0} pts
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -490,11 +793,15 @@ export const PlayJoinPage: React.FC = () => {
           </div>
         )}
 
+        <AnimatePresence mode="wait">
         {/* LOBBY */}
         {state.status === 'lobby' && (
           <motion.div
+            key="session-lobby"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: BAYOM_EASE }}
             className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 text-center space-y-5"
           >
             <div className="inline-flex p-3 rounded-2xl bg-[#F5F5EB]">
@@ -524,36 +831,51 @@ export const PlayJoinPage: React.FC = () => {
           </motion.div>
         )}
 
-        {/* COUNTDOWN */}
+        {/* TRANSITION BETWEEN ROUNDS (no waiting video here) */}
         {state.status === 'countdown' && (
           <motion.div
+            key={`wait-countdown-${state.sessionId}-${state.currentSlideIndex}`}
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center space-y-4 py-12"
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: BAYOM_EASE }}
+            className="bg-white text-[#14251E] rounded-2xl p-8 text-center space-y-2"
           >
-            <p className="text-sm font-semibold text-[#C5E5A0]">
-              Pergunta {state.currentSlideIndex + 1} de {state.totalSlides}
+            <p className="font-display text-xl font-bold text-[#102E24]">
+              Próxima pergunta chegando
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
-              Prepare-se para responder
-            </h2>
+            <p className="text-sm text-[#14251E]/70">Prepare-se para responder.</p>
           </motion.div>
         )}
 
         {/* PAUSED */}
         {state.status === 'paused' && (
-          <div className="bg-white text-[#14251E] rounded-2xl p-8 text-center space-y-3">
+          <motion.div
+            key="session-paused"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={BAYOM_SPRING}
+            className="bg-white text-[#14251E] rounded-2xl p-8 text-center space-y-3"
+          >
             <PauseCircle className="w-10 h-10 text-[#235C41] mx-auto" />
             <h2 className="font-display text-2xl font-bold text-[#102E24]">Atividade pausada</h2>
             <p className="text-sm text-[#14251E]/75">
               O aplicador pausou o temporizador temporariamente.
             </p>
-          </div>
+          </motion.div>
         )}
 
         {/* ACTIVE QUESTION */}
         {state.status === 'question' && activeSlide && (
-          <div className="space-y-5">
+          <motion.div
+            key={`question-${activeSlide.id}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: BAYOM_EASE }}
+            className="space-y-5"
+          >
             <div className="flex items-center justify-between text-xs font-semibold text-[#C5E5A0]">
               <span>
                 Slide {state.currentSlideIndex + 1} de {state.totalSlides}
@@ -589,15 +911,10 @@ export const PlayJoinPage: React.FC = () => {
                   Slide informativo · Aguarde o próximo passo do aplicador.
                 </p>
               ) : hasAnsweredCurrent ? (
-                <div className="p-6 rounded-xl bg-[#F5F5EB] border border-[#235C41]/25 text-center space-y-2">
-                  <CheckCircle2 className="w-8 h-8 text-[#235C41] mx-auto" />
-                  <p className="font-display font-bold text-lg text-[#102E24]">
-                    Resposta registrada
-                  </p>
-                  <p className="text-xs text-[#14251E]/75">
-                    Aguarde a revelação autorizada pelo aplicador.
-                  </p>
-                </div>
+                <WaitingRoundVideo
+                  key={`wait-answer-${state.sessionId}-${state.currentSlideIndex}`}
+                  roundKey={`post-answer-${state.sessionId}-${state.currentSlideIndex}`}
+                />
               ) : (
                 <>
                   {/* Multiple choice & Poll */}
@@ -806,12 +1123,19 @@ export const PlayJoinPage: React.FC = () => {
                 </>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* REVEAL */}
         {state.status === 'reveal' && activeSlide && (
-          <div className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-5">
+          <motion.div
+            key={`reveal-${activeSlide.id}`}
+            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.24, ease: BAYOM_EASE }}
+            className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-5"
+          >
             {isAnswerCorrectOnReveal === true && (
               <div className="p-4 rounded-xl bg-[#235C41] text-white flex items-center gap-3">
                 <CheckCircle2 className="w-7 h-7 text-[#C5E5A0] shrink-0" />
@@ -851,12 +1175,19 @@ export const PlayJoinPage: React.FC = () => {
                 {state.revealData.explanation}
               </div>
             )}
-          </div>
+          </motion.div>
         )}
 
         {/* LEADERBOARD OR FINISHED */}
         {(state.status === 'leaderboard' || state.status === 'finished') && (
-          <div className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-5">
+          <motion.div
+            key={`board-${state.status}-${state.currentSlideIndex}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.24, ease: BAYOM_EASE }}
+            className="bg-white text-[#14251E] rounded-2xl p-6 sm:p-8 space-y-5"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Trophy className="w-6 h-6 text-[#235C41]" />
@@ -891,18 +1222,34 @@ export const PlayJoinPage: React.FC = () => {
 
             {state.status === 'finished' && (
               <Link
-                to="/jogar"
-                onClick={() => {
+                to={state.pin === '752840' ? '/jogar/752840' : '/jogar'}
+                onClick={(e) => {
+                  try {
+                    sessionStorage.removeItem(`bayom_session_${state.pin}`);
+                  } catch {
+                    // ignore
+                  }
+                  setSubmittedAnswers({});
+                  setLookupInfo(null);
                   setSessionId(null);
+                  setParticipantId(null);
+                  setParticipantToken(null);
                   setState(null);
+                  if (state.pin === '752840') {
+                    e.preventDefault();
+                    void lookupPinAndOpen('752840');
+                  }
                 }}
-                className="block w-full text-center py-3 rounded-xl bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24]"
+                className="block w-full text-center py-3 rounded-xl bg-[#090D0B] text-white font-semibold text-sm hover:bg-[#1A241F] transition-colors"
               >
-                Participar de outra atividade
+                {state.pin === '752840'
+                  ? 'Jogar partida demo novamente'
+                  : 'Participar de outra atividade'}
               </Link>
             )}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </main>
     </div>
   );
