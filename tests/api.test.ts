@@ -206,7 +206,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'idiota123',
-      avatarId: 'av-01',
+      avatarId: 'classicos-gato',
     }),
   });
   assert.equal(badNickname.status, 400);
@@ -220,10 +220,20 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'Equipe Lobo',
-      avatarId: 'av-01',
+      avatarId: 'classicos-gato',
     }),
   });
   assert.equal(joinP1.status, 201);
+  const chosen = joinP1.data.state.participants.find(p => p.id === joinP1.data.participantId) as {id:string;avatarId?:string}|undefined;
+  assert.equal(chosen?.avatarId,'classicos-gato');
+  const rejectedAvatar = await jsonReq<{error:string}>('/api/sessions/join',{
+    method:'POST',body:JSON.stringify({pin,nickname:'Equipe Teste',avatarId:'not-in-library'})
+  });
+  assert.equal(rejectedAvatar.status,400);
+  const unauthorizedPhoto = await jsonReq<{error:string}>('/api/sessions/join',{
+    method:'POST',body:JSON.stringify({pin,nickname:'Equipe Teste',avatarId:'custom',customAvatarDataUrl:'data:image/jpeg;base64,AAAA'})
+  });
+  assert.equal(unauthorizedPhoto.status,403);
 
   // Apelido duplicado bloqueado
   const dupNickname = await jsonReq<{ error: string }>('/api/sessions/join', {
@@ -231,7 +241,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'equipe lobo',
-      avatarId: 'av-02',
+      avatarId: 'classicos-raposa',
     }),
   });
   assert.equal(dupNickname.status, 409);
@@ -244,7 +254,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'Equipe Coruja',
-      avatarId: 'av-06',
+      avatarId: 'classicos-coruja',
     }),
   });
   assert.equal(joinP2.status, 201);
@@ -268,7 +278,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'Atrasado',
-      avatarId: 'av-03',
+      avatarId: 'classicos-coelho',
     }),
   });
   assert.equal(lockedJoin.status, 403);
@@ -354,7 +364,7 @@ test('Fluxo completo: cadastro, RBAC, limites do plano Free, sessão ao vivo mul
     body: JSON.stringify({
       pin,
       nickname: 'Equipe Lobo',
-      avatarId: 'av-01',
+      avatarId: 'classicos-gato',
       participantToken: joinP1.data.participantToken,
     }),
   });

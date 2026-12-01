@@ -26,6 +26,16 @@ export const LibraryPage:React.FC=()=>{
  return <DashboardLayout title="Biblioteca de avatares"><div className="space-y-4"><p>50 avatares oficiais Bayom.</p><div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><input aria-label="Pesquisar mascote" placeholder="Pesquisar mascote" className="border rounded-lg p-3" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Animal" className="border rounded-lg p-3" value={animal} onChange={e=>setAnimal(e.target.value)}><option value="">Todos os animais</option>{AVATAR_ANIMALS.map(a=><option key={a}>{a}</option>)}</select><select aria-label="Categoria" className="border rounded-lg p-3" value={theme} onChange={e=>setTheme(e.target.value)}><option value="">Todas as categorias</option>{AVATAR_THEMES.map(a=><option key={a}>{a}</option>)}</select></div><div className="grid grid-cols-1 lg:grid-cols-4 gap-4"><div className="lg:col-span-3 grid grid-cols-3 sm:grid-cols-4 gap-3">{filtered.map(a=><button type="button" aria-pressed={a.id===selected.id} key={a.id} onClick={()=>setSelected(a)} className="rounded-xl border p-3 bg-white"><img loading="lazy" src={a.imageUrl} alt={a.name} className="w-full aspect-square rounded-lg object-cover"/><span className="text-xs">{a.name}</span></button>)}{!filtered.length&&<p>Nenhum avatar encontrado.</p>}</div><div className="rounded-xl bg-white border p-4"><AvatarIllustration avatarId={selected.id} size={156}/><p className="font-semibold mt-3">{selected.name}</p></div></div></div></DashboardLayout>;
 };
 
+interface SchoolMember {
+ id: string;
+ userId: string;
+ name: string;
+ email: string;
+ role: string;
+ joinedAt?: string;
+ createdAt: string;
+}
+
 export const SchoolPage: React.FC = () => {
   const { refreshUser } = useAuth();
   const [organization, setOrganization] = useState<Organization | null>(null);

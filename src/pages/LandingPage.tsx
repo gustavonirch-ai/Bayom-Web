@@ -1066,14 +1066,14 @@ export const LandingPage: React.FC = () => {
             <div className="space-y-2 max-w-2xl">
               <p className="text-xs font-semibold text-[#C5E5A0]">06. Fotos e mascotes de grupos</p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-white text-balance">
-                60 ilustrações em estilo cartum para dar identidade a cada equipe
+                50 ilustrações em estilo cartum para dar identidade a cada equipe
               </h2>
               <p className="text-sm text-[#F5F5EB]/75">
-                Doze animais com variações de poses, expressões e temas especiais: Natal, Terror, Espacial, Esportivo, Escolar e Pop.
+                Dez animais em cinco categorias: Clássicos, Aventura, Esportes, Natal e Terror.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {['Todos', 'Dinossauro', 'Natal', 'Terror', 'Espacial', 'Pato'].map((sp) => {
+              {['Todos', 'Clássicos', 'Aventura', 'Esportes', 'Natal', 'Terror'].map((sp) => {
                 const active = showcaseFilter === sp;
                 return (
                   <button
@@ -1103,7 +1103,7 @@ export const LandingPage: React.FC = () => {
           <motion.div layout className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
             <AnimatePresence mode="popLayout">
               {showcasedAvatars.map((av) => {
-                const poseLabel = av.theme;
+                
                 return (
                   <motion.div
                     layout
@@ -1118,7 +1118,7 @@ export const LandingPage: React.FC = () => {
                     <AvatarIllustration avatarId={av.id} size={82} />
                     <p className="mt-2.5 text-sm font-semibold text-white">{av.name}</p>
                     <p className="text-xs text-[#C5E5A0]/90">
-                      {av.theme} · {poseLabel}
+                      {av.theme}
                     </p>
                   </motion.div>
                 );
