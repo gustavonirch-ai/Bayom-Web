@@ -131,6 +131,7 @@ export interface PublicSlideView {
 }
 
 export interface LiveSessionPublicState {
+  demoMode?: boolean;
   sessionId: string;
   pin: string;
   activityTitle: string;

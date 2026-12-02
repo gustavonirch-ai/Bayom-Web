@@ -7,6 +7,8 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Clock,
   Lightbulb,
   PauseCircle,
@@ -192,6 +194,26 @@ export const PlayJoinPage: React.FC = () => {
 
   // Reset slide-local interactive drafts when slide changes
   const activeSlide = state?.currentSlide || null;
+  const previewKey = `${user?.id || ''}:${sessionId || ''}:${activeSlide?.id || ''}:${state?.currentSlideIndex ?? -1}`;
+  const canPreview = Boolean(user?.emailVerified && user.email.toLowerCase() === 'gustavonirch@gmail.com' &&
+    state?.demoMode && state.status === 'question' && sessionId && participantToken && activeSlide && activeSlide.type !== 'info');
+  const [preview, setPreview] = useState<{key:string;label?:string;error?:string;loading?:boolean}|null>(null);
+  const visiblePreview = canPreview && preview?.key === previewKey ? preview : null;
+  useEffect(() => { setPreview(null); }, [previewKey, canPreview]);
+  const togglePreview = async () => {
+    if (!canPreview || !sessionId || !participantToken || !activeSlide || visiblePreview?.loading) return;
+    if (visiblePreview?.label) { setPreview(null); return; }
+    const key=previewKey;
+    setPreview({key,loading:true});
+    try {
+      const data=await apiRequest<{slideId:string;label:string}>(`/api/sessions/${sessionId}/preview-answer`,{
+        method:'POST',body:JSON.stringify({slideId:activeSlide.id,participantToken}),
+      });
+      setPreview(old=>old?.key===key && data.slideId===activeSlide.id?{key,label:data.label}:old);
+    } catch(err) {
+      setPreview(old=>old?.key===key?{key,error:err instanceof Error?err.message:'Prévia indisponível.'}:old);
+    }
+  };
   useEffect(() => {
     if (!activeSlide) return;
     if (activeSlide.type === 'ordering') {
@@ -724,6 +746,22 @@ export const PlayJoinPage: React.FC = () => {
             )}
           </div>
         </div>
+        {canPreview && (
+          <div className="max-w-2xl mx-auto mt-2 flex flex-col items-end gap-2">
+            <button type="button" aria-expanded={Boolean(visiblePreview?.label)} disabled={visiblePreview?.loading}
+              onClick={()=>void togglePreview()}
+              className="inline-flex items-center gap-2 rounded-full bg-white/95 text-[#102E24] px-4 py-2 text-xs sm:text-sm font-bold shadow-sm border border-white focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60">
+              {visiblePreview?.label ? <EyeOff className="w-4 h-4"/> : <Eye className="w-4 h-4"/>}
+              {visiblePreview?.loading ? 'Consultando…' : visiblePreview?.label ? 'Ocultar resposta' : 'Mostrar resposta'}
+            </button>
+            {(visiblePreview?.label || visiblePreview?.error) && (
+              <div role="status" className="w-full rounded-xl bg-white/95 border border-white px-4 py-3 text-sm text-[#102E24] shadow-sm">
+                <p className="text-xs font-semibold text-[#235C41] mb-1">Prévia privada · Modo teste</p>
+                <p className="font-semibold">{visiblePreview.label || visiblePreview.error}</p>
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 flex flex-col justify-center p-4 sm:p-6 max-w-2xl w-full mx-auto">
