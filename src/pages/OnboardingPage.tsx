@@ -36,10 +36,9 @@ export const OnboardingPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ goal: `${usageContext} — ${goal}` }),
       });
-      const res = await apiRequest<{ activity: { id: string } }>(
-        `/api/templates/${templateId}/clone`,
-        { method: 'POST' },
-      );
+      const template=BAYOM_TEMPLATES.find(t=>t.id===templateId);
+      if(!template)throw new Error('Modelo não encontrado.');
+      const res=await apiRequest<{activity:{id:string}}>('/api/activities',{method:'POST',body:JSON.stringify({...template,rankingEnabled:true,speedBonusEnabled:false,slides:template.slides.map((s,orderIndex)=>({...s,orderIndex}))})});
       await refreshUser();
       navigate(`/app/atividades/${res.activity.id}/editor`);
     } finally {

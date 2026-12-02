@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {BAYOM_TEMPLATES} from '../src/data/templates';
+test('mixed models contain all nine formats and 20 rounds',()=>{for(const id of ['maratona-conhecimento','movimento-e-cooperacao']){const m=BAYOM_TEMPLATES.find(t=>t.id===id);assert.ok(m);assert.equal(m.slides.length,20);assert.equal(new Set(m.slides.map(s=>s.type)).size,9);for(const s of m.slides.filter(s=>s.correctAnswer===null))assert.equal(s.points,0);}});

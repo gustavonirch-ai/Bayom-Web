@@ -168,6 +168,9 @@ function createBlankSlide(type: SlideType, orderIndex: number): DraftSlide {
 export const ActivityEditorPage: React.FC = () => {
   const { id: paramId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  const [shareUrl,setShareUrl]=useState('');
+  const [shareMessage,setShareMessage]=useState('');
+  const [shareBusy,setShareBusy]=useState(false);
   const {user}=useAuth();
   const canReview=Boolean(user?.emailVerified && user.email.toLowerCase()==='gustavonirch@gmail.com');
 
@@ -252,6 +255,9 @@ export const ActivityEditorPage: React.FC = () => {
       return null;
     }
   };
+
+  const shareActivity=async()=>{if(shareBusy)return;if(!window.confirm("Compartilhar uma cópia do modelo, incluindo perguntas e gabarito, com qualquer aplicador que possua o link? Não compartilhe dados pessoais nem avaliações confidenciais."))return;setShareBusy(true);setShareMessage("");try{const id=await persistActivity(draft);if(!id)throw new Error("Salve a atividade primeiro.");const data=await apiRequest<{token:string}>(`/api/activities/${id}/share`,{method:"POST",body:"{}"});const url=`${window.location.origin}/app/modelos?compartilhado=${data.token}`;setShareUrl(url);setShareMessage("Link pronto para compartilhar.");}catch(e){setShareMessage(e instanceof Error?e.message:"Não foi possível compartilhar.");}finally{setShareBusy(false);}};
+  const revokeShare=async()=>{if(!activityId||shareBusy)return;setShareBusy(true);try{await apiRequest(`/api/activities/${activityId}/share`,{method:"DELETE"});setShareUrl("");setShareMessage("Link revogado. Cópias já importadas permanecem com seus titulares.");}catch(e){setShareMessage(e instanceof Error?e.message:"Falha ao revogar.");}finally{setShareBusy(false);}};
 
   const updateDraft = (updater: (prev: DraftActivity) => DraftActivity) => {
     setDraft((prev) => {
@@ -421,6 +427,8 @@ export const ActivityEditorPage: React.FC = () => {
           >
             Salvar
           </button>
+          <button type="button" disabled={shareBusy} onClick={()=>void shareActivity()} className="px-3 py-2 rounded-lg border border-[#235C41]/30 text-xs font-semibold text-[#235C41]">Compartilhar modelo</button>
+          <button type="button" disabled={!activityId||shareBusy} onClick={()=>void revokeShare()} className="px-3 py-2 text-xs text-[#235C41] underline">Revogar link</button>
           <button
             type="button"
             onClick={handlePresentNow}
@@ -432,6 +440,7 @@ export const ActivityEditorPage: React.FC = () => {
         </div>
       </header>
 
+      {(shareUrl||shareMessage)&&<div role="status" className="mx-4 mt-3 p-3 rounded-lg bg-white border text-sm space-y-2"><p>{shareMessage}</p>{shareUrl&&<><input aria-label="Link do modelo" readOnly value={shareUrl} onFocus={e=>e.target.select()} className="w-full border rounded p-2 text-xs"/><button type="button" className="text-[#235C41] font-semibold" onClick={async()=>{try{await navigator.clipboard.writeText(shareUrl);setShareMessage("Link copiado.");}catch{setShareMessage("Selecione e copie o link acima.");}}}>Copiar link</button></>}</div>}
       {errorMsg && (
         <div role="alert" className="mx-4 mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800">
           {errorMsg}

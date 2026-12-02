@@ -132,6 +132,7 @@ export interface PublicSlideView {
 
 export interface LiveSessionPublicState {
   demoMode?: boolean;
+  feedbackDelivery?: 'none' | 'pending' | 'sending' | 'sent' | 'failed';
   sessionId: string;
   pin: string;
   activityTitle: string;

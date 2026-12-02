@@ -536,6 +536,15 @@ export const TemplatesPage: React.FC = () => {
   const [showAnswers, setShowAnswers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roundCounts, setRoundCounts] = useState<Record<string, number>>({});
+  const params=new URLSearchParams(window.location.search);
+  const sharedToken=params.get('compartilhado');
+  const featuredId=params.get('modelo');
+  const [shared,setShared]=useState<{title:string;description:string;rounds:number}|null>(null);
+  const [sharedBusy,setSharedBusy]=useState(false);
+  const [shareLink,setShareLink]=useState('');
+  useEffect(()=>{let active=true;setShared(null);if(sharedToken)apiRequest<{title:string;description:string;rounds:number}>(`/api/shared-models/${encodeURIComponent(sharedToken)}`).then(x=>{if(active)setShared(x)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[sharedToken]);
+  const importShared=async()=>{if(!sharedToken||sharedBusy)return;setSharedBusy(true);try{const res=await apiRequest<{activity:Activity}>(`/api/shared-models/${encodeURIComponent(sharedToken)}`,{method:'POST',body:'{}'});navigate(`/app/atividades/${res.activity.id}/editor`);}catch(e){setError(e instanceof Error?e.message:'Não foi possível importar.');}finally{setSharedBusy(false);}};
+  const copyModelLink=async(id:string)=>{const link=`${window.location.origin}/app/modelos?modelo=${encodeURIComponent(id)}`;setShareLink(link);try{await navigator.clipboard.writeText(link)}catch{}};
   const [shuffleKeys, setShuffleKeys] = useState<Record<string, number>>({});
 
   const cloneTemplate = async (templateId: string, defaultLength: number) => {
@@ -578,8 +587,10 @@ export const TemplatesPage: React.FC = () => {
             {error}
           </div>
         )}
+        {shared&&<section className="bg-white rounded-2xl border p-5 space-y-3"><p className="text-xs font-semibold text-[#235C41]">Modelo compartilhado</p><h2 className="font-bold text-lg">{shared.title}</h2><p>{shared.description} · {shared.rounds} rodadas</p><button type="button" disabled={sharedBusy} onClick={()=>void importShared()} className="bg-[#235C41] text-white rounded-lg px-4 py-2 font-semibold">{sharedBusy?'Importando…':'Importar cópia para minhas atividades'}</button></section>}
+        {shareLink&&<div className="bg-white border rounded-xl p-3"><label className="text-xs font-semibold">Link para compartilhar</label><input readOnly value={shareLink} onFocus={e=>e.target.select()} className="w-full p-2 text-xs border rounded"/></div>}
         <MotionStaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {BAYOM_TEMPLATES.map((tpl) => {
+          {[...BAYOM_TEMPLATES].sort((a,b)=>Number(b.id===featuredId)-Number(a.id===featuredId)).map((tpl) => {
             const templateCoverMap: Record<string, { src: string; alt: string; bg: string }> = {
               'tpl-educacao-fisica-esportes': {
                 src: hdCardQuiz,
@@ -672,6 +683,7 @@ export const TemplatesPage: React.FC = () => {
                     >
                       Usar este modelo ({currentCount} rodadas)
                     </button>
+                    <button type="button" onClick={()=>void copyModelLink(tpl.id)} className="w-full py-2 rounded-lg border border-[#235C41]/30 text-sm font-semibold text-[#235C41]"><Copy className="inline w-4 h-4 mr-1"/>Compartilhar link</button>
                   </div>
                 </MotionCard>
               </MotionStaggerItem>
@@ -713,6 +725,7 @@ export const SessionsListPage: React.FC = () => {
                 </p>
               </div>
               <div className="flex gap-2">
+                {s.status === 'finished' && <Link to={`/app/apresentar/${s.id}`} className="px-3.5 py-2 rounded-lg bg-[#235C41] text-white text-xs font-semibold">Feedback</Link>}
                 {s.status !== 'finished' && (
                   <Link
                     to={`/app/apresentar/${s.id}`}

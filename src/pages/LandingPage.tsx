@@ -684,6 +684,7 @@ export const LandingPage: React.FC = () => {
             })}
           </div>
 
+          <div className="grid sm:grid-cols-2 gap-3">{[{id:'maratona-conhecimento',title:'Maratona do conhecimento'},{id:'movimento-e-cooperacao',title:'Circuito de esportes e cooperação'}].map(model=><Link key={model.id} to={`/app/modelos?modelo=${model.id}`} className="rounded-2xl border border-white/15 bg-white/10 p-4 text-white"><p className="text-xs text-[#C5E5A0] font-semibold">Modelo completo · 20 rodadas · 9 formatos</p><h3 className="font-bold mt-1">{model.title}</h3><p className="text-xs mt-2 underline">Abrir modelo</p></Link>)}</div>
           {/* Featured Spotlight Banner */}
           <div className="rounded-2xl bg-gradient-to-r from-[#060907] via-[#101814] to-[#1A2921] border border-white/15 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
             <div className="space-y-1">

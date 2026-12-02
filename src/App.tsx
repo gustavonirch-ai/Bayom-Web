@@ -107,7 +107,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
   }
   if (!user) {
-    return <Navigate to="/entrar" replace />;
+    const next=window.location.pathname+window.location.search;
+    return <Navigate to={next.startsWith('/app/modelos')?'/entrar?next='+encodeURIComponent(next):'/entrar'} replace />;
   }
   return <>{children}</>;
 };

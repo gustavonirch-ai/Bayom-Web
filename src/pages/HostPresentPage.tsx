@@ -37,6 +37,9 @@ export const HostPresentPage: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [feedbackBusy,setFeedbackBusy]=useState(false);
+  const [feedbackMessage,setFeedbackMessage]=useState('');
+  const handleFeedback=async(send:boolean)=>{if(feedbackBusy)return;setFeedbackBusy(true);try{const result=await apiRequest<{document:string|null;status:string}>(`/api/sessions/${sessionId}/feedback-report`,{method:send?'POST':'GET',...(send?{body:'{}'}:{})});if(send){setFeedbackMessage(result.status==='sent'?'Relatório enviado ao serviço de e-mail.':result.status==='sending'?'Envio em processamento; confirmação pendente.':'E-mail ainda não enviado. Verifique a configuração de envio.');}else if(result.document){const url=URL.createObjectURL(new Blob([result.document],{type:'text/html;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bayom-feedback.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}else setFeedbackMessage('Esta sessão não contém perguntas de feedback.');}catch(e){setFeedbackMessage(e instanceof Error?e.message:'Não foi possível obter o relatório.');}finally{setFeedbackBusy(false);}};
   const [nowMs, setNowMs] = useState(Date.now());
 
   const { state, setState, connectionState } = useSessionSocket({
@@ -469,6 +472,7 @@ export const HostPresentPage: React.FC = () => {
               )}
             </div>
 
+            {state.status==='finished'&&state.feedbackDelivery&&state.feedbackDelivery!=='none'&&<section className="p-4 bg-[#F5F5EB] rounded-xl space-y-3"><h3 className="font-bold">Relatório privado de feedback</h3><p role="status" className="text-sm">{state.feedbackDelivery==='sent'?'Relatório enviado por e-mail.':state.feedbackDelivery==='sending'?'Envio em processamento.':'Feedback salvo. Envio por e-mail pendente.'}</p><div className="flex flex-wrap gap-2"><button type="button" disabled={feedbackBusy} onClick={()=>void handleFeedback(false)} className="bg-[#235C41] text-white px-3 py-2 rounded-lg text-xs font-bold">Baixar documento</button>{['pending','failed'].includes(state.feedbackDelivery)&&<button type="button" disabled={feedbackBusy} onClick={()=>void handleFeedback(true)} className="border px-3 py-2 rounded-lg text-xs font-semibold">Enviar por e-mail</button>}</div>{feedbackMessage&&<p className="text-xs">{feedbackMessage}</p>}</section>}
             {state.rankingEnabled && state.leaderboard.length > 0 ? (
               <RoundLeaderboard entries={state.leaderboard} round={state.currentSlideIndex+1} final={state.status==='finished'}/>
             ) : (

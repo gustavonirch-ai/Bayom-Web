@@ -888,6 +888,7 @@ export const PlayJoinPage: React.FC = () => {
                 )}
               </div>
 
+              {['poll','word_cloud','open_question','scale'].includes(activeSlide.type)&&<p className="text-xs font-semibold text-[#235C41]">Feedback privado para o aplicador · sem pontuação. Não informe dados pessoais.</p>}
               {activeSlide.type === 'info' ? (
                 <p className="text-xs font-semibold text-[#235C41]">
                   Slide informativo · Aguarde o próximo passo do aplicador.
@@ -1185,6 +1186,7 @@ export const PlayJoinPage: React.FC = () => {
               </p>
             )}
 
+            {state.status==='finished'&&state.feedbackDelivery&&state.feedbackDelivery!=='none'&&<div role="status" className="rounded-xl bg-[#F5F5EB] border border-[#235C41]/20 p-4 text-sm text-[#102E24]"><p className="font-bold">{state.feedbackDelivery==='sent'?'Relatório de feedback enviado ao aplicador.':'Feedback registrado para o aplicador.'}</p><p className="text-xs mt-1">{state.feedbackDelivery==='sent'?'As respostas de opinião não contam pontos.':'O envio por e-mail ainda não foi confirmado.'}</p></div>}
             {state.status === 'finished' && (
               <Link
                 to="/jogar"

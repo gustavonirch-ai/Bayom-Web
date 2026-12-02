@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { apiRequest } from '../lib/api';
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from '../lib/validation';
 
+function templateReturn(){const n=new URLSearchParams(window.location.search).get('next')||'';return /^\/app\/modelos(?:\?|$)/.test(n)?n:'';}
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       const user = await login(parsed.data.email, parsed.data.password);
-      navigate(user.onboardingCompleted ? '/app' : '/app/onboarding');
+      navigate(templateReturn() || (user.onboardingCompleted ? '/app' : '/app/onboarding'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
     } finally {
@@ -105,7 +106,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="pt-4 border-t border-[#14251E]/10 text-center text-sm text-[#14251E]/75">
             Ainda não tem conta?{' '}
-            <Link to="/cadastro" className="font-semibold text-[#235C41] hover:underline">
+            <Link to={'/cadastro'+(templateReturn()?'?next='+encodeURIComponent(templateReturn()):'')} className="font-semibold text-[#235C41] hover:underline">
               Criar conta gratuitamente
             </Link>
           </div>
@@ -140,7 +141,7 @@ export const RegisterPage: React.FC = () => {
         setPassword('');
         setVerificationStep(true);
       } else {
-        navigate('/app/onboarding');
+        navigate(templateReturn() || '/app/onboarding');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar conta.');
@@ -250,7 +251,7 @@ export const RegisterPage: React.FC = () => {
 
               <div className="pt-4 border-t border-[#14251E]/10 text-center text-sm text-[#14251E]/75">
                 Já possui conta?{' '}
-                <Link to="/entrar" className="font-semibold text-[#235C41] hover:underline">
+                <Link to={'/entrar'+(templateReturn()?'?next='+encodeURIComponent(templateReturn()):'')} className="font-semibold text-[#235C41] hover:underline">
                   Entrar
                 </Link>
               </div>
@@ -270,7 +271,7 @@ export const RegisterPage: React.FC = () => {
                 </div>
                 <h1 className="font-display text-2xl font-bold text-[#102E24]">Confirme seu e-mail</h1>
                 <p className="text-sm text-[#14251E]/75">Confira sua caixa de entrada e siga as instruções para confirmar seu cadastro.</p>
-                <Link to="/entrar" className="block w-full rounded-lg bg-[#235C41] px-4 py-3 text-sm font-semibold text-white hover:bg-[#102E24]">Ir para o login</Link>
+                <Link to={'/entrar'+(templateReturn()?'?next='+encodeURIComponent(templateReturn()):'')} className="block w-full rounded-lg bg-[#235C41] px-4 py-3 text-sm font-semibold text-white hover:bg-[#102E24]">Ir para o login</Link>
               </motion.div>
             )}
           </AnimatePresence>
@@ -478,7 +479,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   Sua senha foi atualizada com sucesso.
                 </p>
                 <Link
-                  to="/entrar"
+                  to={'/entrar'+(templateReturn()?'?next='+encodeURIComponent(templateReturn()):'')}
                   className="inline-block w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm"
                 >
                   Fazer login
