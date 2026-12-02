@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 
 export const WAITING_ROUND_VIDEOS = [
@@ -50,7 +51,22 @@ export const WaitingRoundVideo: React.FC<WaitingRoundVideoProps> = ({
     return WAITING_ROUND_VIDEOS[idx];
   }, [roundKey]);
 
-  return (
+  const [attempt,setAttempt]=useState(0);
+  const [playing,setPlaying]=useState(false);
+  const [blocked,setBlocked]=useState(false);
+  const ref=useRef<HTMLVideoElement>(null);
+  const current=WAITING_ROUND_VIDEOS[(WAITING_ROUND_VIDEOS.indexOf(videoSrc)+attempt)%WAITING_ROUND_VIDEOS.length];
+  useEffect(()=>{setAttempt(0);setPlaying(false);setBlocked(false)},[roundKey]);
+  useEffect(()=>{
+    const v=ref.current;if(!v||attempt>=WAITING_ROUND_VIDEOS.length)return;
+    setPlaying(false);setBlocked(false);v.muted=true;v.defaultMuted=true;v.playsInline=true;
+    const play=()=>{void v.play().catch(()=>setBlocked(true))};
+    play();
+    v.addEventListener('canplay',play,{once:true});
+    return ()=>{v.removeEventListener('canplay',play);v.pause()};
+  },[current,attempt]);
+  const retry=()=>{if(ref.current){ref.current.muted=true;void ref.current.play().then(()=>setBlocked(false)).catch(()=>setBlocked(true))}};
+  return createPortal(
     <motion.div
       role="status"
       aria-label="Aguardando"
@@ -58,18 +74,23 @@ export const WaitingRoundVideo: React.FC<WaitingRoundVideoProps> = ({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
-      className="fixed inset-0 z-50 w-screen h-screen bg-[#090D0B] overflow-hidden"
+      className="fixed inset-0 z-[100] bg-[#090D0B] overflow-hidden"
     >
-      <video
-        key={videoSrc}
-        src={videoSrc}
+      {attempt<WAITING_ROUND_VIDEOS.length && <video
+        ref={ref}
+        key={current}
+        src={current}
+        onPlaying={()=>{setPlaying(true);setBlocked(false)}}
+        onError={()=>{setPlaying(false);setAttempt(n=>n+1)}}
         autoPlay
         loop
         muted
         playsInline
         preload="auto"
         className="w-full h-full object-cover object-center pointer-events-none select-none"
-      />
+      />}
+      {!playing && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#102E24] via-[#235C41] to-[#090D0B]"/>}
+      {blocked && attempt<WAITING_ROUND_VIDEOS.length && <button type="button" onClick={retry} className="absolute z-20 bottom-20 left-1/2 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#102E24]">Reproduzir vídeo</button>}
 
       {/* Subtle atmospheric vignette for contrast across sky, snow, and forest frames */}
       <div
@@ -105,6 +126,6 @@ export const WaitingRoundVideo: React.FC<WaitingRoundVideoProps> = ({
           {hostAction}
         </div>
       )}
-    </motion.div>
+    </motion.div>, document.body
   );
 };

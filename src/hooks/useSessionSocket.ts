@@ -16,20 +16,26 @@ export function useSessionSocket(params: {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<number | null>(null);
   const wsConnectedRef = useRef(false);
+  const pollInFlight = useRef(false);
+  const pollGeneration = useRef(0);
 
   const fetchSnapshot = useCallback(async () => {
-    if (!sessionId) return;
+    if (!sessionId || pollInFlight.current) return;
+    const generation=pollGeneration.current;
+    pollInFlight.current=true;
     try {
       const qs =
         role === 'participant' && token ? `?token=${encodeURIComponent(token)}` : '';
       const res = await apiRequest<{ state: LiveSessionPublicState }>(
         `/api/sessions/${sessionId}/public-state${qs}`,
       );
+      if(generation!==pollGeneration.current)return;
       setState(res.state);
+      setConnectionState('connected');
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao sincronizar sala.');
-    }
+      if(generation===pollGeneration.current){setConnectionState('reconnecting');setError(err instanceof Error ? err.message : 'Erro ao sincronizar sala.');}
+    } finally { if(generation===pollGeneration.current)pollInFlight.current=false; }
   }, [sessionId, role, token]);
 
   useEffect(() => {
@@ -93,7 +99,7 @@ export function useSessionSocket(params: {
 
     fetchSnapshot();
     if (import.meta.env.VITE_BAYOM_POLL_ONLY !== 'true' && !import.meta.env.PROD) connect();
-    else setConnectionState('connected');
+    else setConnectionState('connecting');
 
     // Resilient sync poll ensures real-time transitions even if iframe proxy drops WebSockets
     const syncPoll = window.setInterval(() => {
@@ -112,6 +118,8 @@ export function useSessionSocket(params: {
 
     return () => {
       active = false;
+      pollGeneration.current++;
+      pollInFlight.current=false;
       wsConnectedRef.current = false;
       window.clearInterval(syncPoll);
       window.clearInterval(heartbeat);

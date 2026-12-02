@@ -758,21 +758,12 @@ export const PlayJoinPage: React.FC = () => {
           </motion.div>
         )}
 
-        {/* TRANSITION BETWEEN ROUNDS (no waiting video here) */}
+        {/* Fullscreen waiting video during synchronized transition */}
         {state.status === 'countdown' && (
-          <motion.div
+          <WaitingRoundVideo
             key={`wait-countdown-${state.sessionId}-${state.currentSlideIndex}`}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: BAYOM_EASE }}
-            className="bg-white text-[#14251E] rounded-2xl p-8 text-center space-y-2"
-          >
-            <p className="font-display text-xl font-bold text-[#102E24]">
-              Próxima pergunta chegando
-            </p>
-            <p className="text-sm text-[#14251E]/70">Prepare-se para responder.</p>
-          </motion.div>
+            roundKey={`countdown-${state.sessionId}-${state.currentSlideIndex}`}
+          />
         )}
 
         {/* PAUSED */}
