@@ -82,7 +82,7 @@ function activityData(input:any){
 function mapActivity(r:any,full=true){const {slides,...rest}=r.data;return {...rest,id:r.id,ownerId:r.owner_id,organizationId:null,archived:r.archived,createdAt:r.created_at,updatedAt:r.updated_at,slidesCount:slides.length,...(full?{slides:slides.map((s:any)=>({...s,activityId:r.id}))}:{})}}
 // Ignore legacy test records retained in the database; no demo runtime is supported.
 const RETIRED_TEST_ACTIVITY="ca82dd70-b2c0-421d-8f3a-91798bcb731c";
-const isRetiredTestRoom=(r:any)=>r?.snapshot?.demoBots===10||r?.activity_id===RETIRED_TEST_ACTIVITY;
+const isRetiredTestRoom=(r:any)=>r?.activity_id===RETIRED_TEST_ACTIVITY;
 async function owned(id:string,owner:string){if(id===RETIRED_TEST_ACTIVITY||!uuid(id))throw new HttpError(404,"Atividade não encontrada.");const r=(await db("bayom_activities",{id:eq(id),owner_id:eq(owner),select:"*"}))[0];if(!r)throw new HttpError(404,"Atividade não encontrada.");return r}
 async function createActivity(owner:string,input:any){const data=activityData(input);const active=await db("bayom_activities",{owner_id:eq(owner),archived:"eq.false",select:"id",limit:"3"});if(active.length>=3)throw new HttpError(403,"Limite de 3 atividades ativas atingido.");const r=(await db("bayom_activities",{},"POST",{owner_id:owner,data}))[0];return mapActivity(r)}
 
