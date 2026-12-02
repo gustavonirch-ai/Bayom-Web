@@ -17,10 +17,35 @@ const safe=(v:unknown,n:number)=>typeof v==="string"?v.trim().replace(/[<>]/g,""
 const uuid=(v:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const cookie=(req:Request,key:string)=>req.headers.get("cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(key+"="))?.slice(key.length+1)||"";
 const authToken=(req:Request)=>cookie(req,"bayom_access")||req.headers.get("authorization")?.replace(/^Bearer /i,"")||"";
-const sessionHeaders=(session:any)=>{const h=new Headers();h.append("Set-Cookie","bayom_access="+session.access_token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+Math.min(Number(session.expires_in)||3600,3600));return h};
+const REFRESH_MAX_AGE=60*60*24*30;
+const cookieFlags="; HttpOnly; Secure; SameSite=Lax";
+const cookieValue=(value:unknown)=>typeof value==="string"&&value.length>0&&value.length<=3800&&/^[A-Za-z0-9._~-]+$/.test(value);
+function sessionHeaders(session:any){
+ if(!cookieValue(session.access_token)||!cookieValue(session.refresh_token))throw new HttpError(502,"Sessão incompleta. Tente entrar novamente.");
+ const h=new Headers();
+ const lifetime=Math.max(1,Math.min(Math.floor(Number(session.expires_in)||3600),3600));
+ h.append("Set-Cookie","bayom_access="+session.access_token+"; Path=/"+cookieFlags+"; Max-Age="+lifetime);
+ h.append("Set-Cookie","bayom_refresh="+session.refresh_token+"; Path=/api/auth"+cookieFlags+"; Max-Age="+REFRESH_MAX_AGE);
+ return h;
+}
+function clearSessionHeaders(){
+ const h=new Headers();
+ h.append("Set-Cookie","bayom_access=; Path=/"+cookieFlags+"; Max-Age=0");
+ h.append("Set-Cookie","bayom_refresh=; Path=/api/auth"+cookieFlags+"; Max-Age=0");
+ return h;
+}
+async function exchangeRefreshToken(req:Request){
+ const refresh=cookie(req,"bayom_refresh");
+ if(!cookieValue(refresh))throw new HttpError(401,"Entre novamente para iniciar uma sessão.");
+ let session:any;
+ try{session=await upstream("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:refresh})});}
+ catch(e){if(e instanceof HttpError&&e.status===400)throw new HttpError(401,"Sessão expirada. Entre novamente.");throw e;}
+ if(!session?.user?.email_confirmed_at||!cookieValue(session.access_token)||!cookieValue(session.refresh_token))throw new HttpError(401,"Sessão expirada. Entre novamente.");
+ return session;
+}
 async function identity(req:Request){
  const token=authToken(req);if(!token)throw new HttpError(401,"Faça login novamente.");
- try{const u=await upstream("/auth/v1/user",{},anon,token);if(!u?.id||!u.email_confirmed_at)throw Error();return u}catch{throw new HttpError(401,"Sessão inválida ou e-mail não confirmado.")}
+ try{const u=await upstream("/auth/v1/user",{},anon,token);if(!u?.id||!u.email_confirmed_at)throw new HttpError(401,"Sessão inválida ou e-mail não confirmado.");return u}catch(e){if(e instanceof HttpError&&(e.status>=500||e.status===429))throw e;if(!(e instanceof HttpError))throw new HttpError(502,"Não foi possível verificar a sessão. Tente novamente.");throw new HttpError(401,"Sessão inválida ou e-mail não confirmado.")}
 }
 async function permissions(u:any){
  if(!u?.id||!u.email_confirmed_at||typeof u.email!=="string")return {accountType:"aplicador",panelAccess:true,customAvatar:false};
@@ -173,7 +198,21 @@ Deno.serve(async(req)=>{
    try{await upstream("/auth/v1/logout?scope=global",{method:"POST"},anon,session.access_token)}catch{}
    return json({ok:true});
   }
-  if(route==="auth/logout"&&m==="POST"){const token=authToken(req);if(token)try{await upstream("/auth/v1/logout",{method:"POST"},anon,token)}catch{}const h=new Headers();h.append("Set-Cookie","bayom_access=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");return json({ok:true},200,h)}
+  if(route==="auth/refresh"&&m==="POST"){
+   try{
+    const session=await exchangeRefreshToken(req);
+    return json({token:session.access_token},200,sessionHeaders(session));
+   }catch(e){
+    if(e instanceof HttpError&&e.status===401)return json({error:e.message},401,clearSessionHeaders());
+    throw e;
+   }
+  }
+  if(route==="auth/logout"&&m==="POST"){
+   let token=authToken(req);
+   if(cookie(req,"bayom_refresh"))try{token=(await exchangeRefreshToken(req)).access_token}catch{}
+   if(token)try{await upstream("/auth/v1/logout?scope=local",{method:"POST"},anon,token)}catch{}
+   return json({ok:true},200,clearSessionHeaders());
+  }
   const live=await sessionRoutes(req,route,m,body,url);if(live)return live;
   const u=await identity(req);const owner=u.id;
   if(route==="avatar-access"&&m==="POST"){const p=await permissions(u);if(!p.customAvatar)throw new HttpError(403,"Esta conta só pode usar a biblioteca Bayom.");return json({accessToken:authToken(req)});}

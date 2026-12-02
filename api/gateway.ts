@@ -458,7 +458,13 @@ export default async function gateway(req:Request,res:ServerResponse) {
     res.statusCode=upstream.status;
     for(const key of ['content-type','content-disposition','location']){const value=upstream.headers.get(key);if(value)res.setHeader(key,value);}
     res.setHeader('Cache-Control','no-store');
-    const cookies=typeof upstream.headers.getSetCookie==='function'?upstream.headers.getSetCookie():[];if(cookies.length)res.setHeader('Set-Cookie',cookies);
+    // Preserve each Set-Cookie independently, including older fetch runtimes.
+    const combined=upstream.headers.get('set-cookie');
+    const cookies=typeof upstream.headers.getSetCookie==='function'?upstream.headers.getSetCookie():[];
+    const forwarded=cookies.length?cookies:(combined?combined.split(/,(?=\s*[^\s;,=]+=)/).map(v=>v.trim()):[]);
+    if(forwarded.length)res.setHeader('Set-Cookie',forwarded);
+    res.setHeader('Cache-Control','private, no-store, max-age=0');
+    res.setHeader('Vary','Cookie, Authorization');
     res.end(Buffer.from(await upstream.arrayBuffer()));
   }catch(error){console.error('Bayom gateway:',error instanceof Error?error.name:'unknown');if(!res.headersSent)return reply(502,{error:'Não foi possível acessar o backend Bayom.'});res.end();}
 }

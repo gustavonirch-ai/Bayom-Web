@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiRequest, setInMemoryAuthToken } from '../lib/api';
+import { ApiError, apiRequest, markSessionRestored, setInMemoryAuthToken, signOutSession } from '../lib/api';
 import type { UserProfile } from '../types/bayom';
 
 interface AuthContextValue {
@@ -25,16 +25,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = useCallback(async (): Promise<UserProfile | null> => {
     try {
       const data = await apiRequest<{ user: UserProfile }>('/api/auth/me');
+      markSessionRestored();
       setUser(data.user);
       return data.user;
-    } catch {
-      setUser(null);
+    } catch (error) {
+      // Network errors must not invalidate an already verified account.
+      if (error instanceof ApiError && error.status === 401) {
+        setInMemoryAuthToken(null);
+        setUser(null);
+      }
       return null;
     }
   }, []);
 
   useEffect(() => {
     refreshUser().finally(() => setLoading(false));
+    const restore=()=>{if(document.visibilityState==='visible')void refreshUser();};
+    window.addEventListener('focus',restore);
+    window.addEventListener('online',restore);
+    document.addEventListener('visibilitychange',restore);
+    return ()=>{window.removeEventListener('focus',restore);window.removeEventListener('online',restore);document.removeEventListener('visibilitychange',restore);};
   }, [refreshUser]);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -69,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     try {
-      await apiRequest('/api/auth/logout', { method: 'POST' });
+      await signOutSession();
     } catch {
       // ignore
     }
