@@ -6,7 +6,7 @@ O placar usa o estado sincronizado do servidor durante reveal, leaderboard e fin
 
 ## Arquivos de mídia
 
-Copiar os seguintes arquivos para o repositório, mantendo os caminhos:
+Os arquivos de mídia foram incluídos no repositório nos seguintes caminhos:
 
 - public/images/exclusivos/banana.webp
 - public/images/exclusivos/aranha.webp
@@ -14,7 +14,7 @@ Copiar os seguintes arquivos para o repositório, mantendo os caminhos:
 - public/images/exclusivos/patinho.webp
 - public/videos/patinho-amarelinho.mp4
 
-A biblioteca não oferece opções exclusivas cujos arquivos não carregam. As mídias não estão incluídas neste commit de código. Após copiá-las, publique a versão do frontend e a Edge Function bayom-api atualizada. A função atual mantém o fluxo de participantes sem cadastro; a identidade é validada no servidor para os IDs exclusivos.
+A biblioteca não oferece opções exclusivas cujos arquivos não carregam. As mídias são distribuídas pelo frontend; a Edge Function bayom-api atualizada valida os avatares exclusivos. A função atual mantém o fluxo de participantes sem cadastro; a identidade é validada no servidor para os IDs exclusivos.
 
 ## Validação
 
