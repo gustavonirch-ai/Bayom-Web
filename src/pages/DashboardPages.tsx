@@ -531,6 +531,9 @@ export const ActivitiesListPage: React.FC = () => {
 
 export const TemplatesPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canPreview = user?.emailVerified && user?.email?.toLowerCase() === 'gustavonirch@gmail.com' && user?.canAccessPanel;
+  const [showAnswers, setShowAnswers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roundCounts, setRoundCounts] = useState<Record<string, number>>({});
   const [shuffleKeys, setShuffleKeys] = useState<Record<string, number>>({});
@@ -567,6 +570,7 @@ export const TemplatesPage: React.FC = () => {
     <DashboardLayout
       title="Modelos educacionais"
       subtitle="Roteiros originais prontos para adaptar às suas turmas"
+      actions={canPreview ? <button type="button" onClick={() => setShowAnswers(v => !v)} className="rounded-lg bg-[#235C41] px-3 py-2 text-xs font-semibold text-white" aria-pressed={showAnswers}>{showAnswers ? "Ocultar respostas" : "Mostrar respostas"}</button> : undefined}
     >
       <div className="space-y-4">
         {error && (
@@ -603,7 +607,7 @@ export const TemplatesPage: React.FC = () => {
                 bg: '#8CA874',
               },
             };
-            const cover = templateCoverMap[tpl.id];
+            const cover = templateCoverMap[tpl.id] || {src:hdCardQuiz,alt:'Ilustração de atividade educativa',bg:'#235C41'};
             const currentCount = roundCounts[tpl.id] || tpl.slides.length;
             return (
               <MotionStaggerItem key={tpl.id}>
@@ -623,6 +627,7 @@ export const TemplatesPage: React.FC = () => {
                       </p>
                       <h2 className="font-display text-lg font-bold text-[#102E24]">{tpl.title}</h2>
                       <p className="text-sm text-[#14251E]/80">{tpl.description}</p>
+                      {canPreview && showAnswers && <div className="max-h-72 overflow-y-auto rounded-xl bg-[#F5F5EB] p-3 text-xs space-y-2"><p className="font-bold text-[#235C41]">Gabarito do modelo · preparação do aplicador</p>{tpl.slides.map((slide,index)=><div key={index} className="border-b border-[#14251E]/10 pb-2"><p className="font-semibold">{index+1}. {slide.title}</p><p>{slide.correctAnswer == null ? "Enquete — sem resposta correta" : slide.options.find(o=>o.id===slide.correctAnswer)?.text || "Consultar configuração da rodada"}</p></div>)}</div>}
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-white border border-[#14251E]/10 space-y-2.5">
