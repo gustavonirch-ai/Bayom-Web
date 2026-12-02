@@ -20,7 +20,7 @@ import { AvatarIllustration } from '../components/AvatarIllustration';
 import { AvatarPickerModal } from '../components/AvatarPickerModal';
 import { BrandMark } from '../components/BrandMark';
 import { SoundToggleButton } from '../components/SoundControls';
-import { WaitingRoundVideo } from '../components/WaitingRoundVideo';
+import { WaitingRoundVideo, type WaitingVideoHandle } from '../components/WaitingRoundVideo';
 import { BAYOM_AVATARS } from '../data/avatars';
 import { useSessionSocket } from '../hooks/useSessionSocket';
 import { apiRequest } from '../lib/api';
@@ -103,6 +103,8 @@ export const PlayJoinPage: React.FC = () => {
   const [draftScale, setDraftScale] = useState<number>(3);
   const [nowMs, setNowMs] = useState(Date.now());
   const lastRevealSoundKey = useRef<string | null>(null);
+  const waitingVideo = useRef<WaitingVideoHandle>(null);
+  const sendingAnswer = useRef(false);
 
   const { state, setState, connectionState, refresh } = useSessionSocket({
     sessionId,
@@ -279,9 +281,11 @@ export const PlayJoinPage: React.FC = () => {
 
   const submitAnswer = async (answerValue: unknown) => {
     if (!sessionId || !participantToken || !activeSlide) return;
-    if (submittedAnswers[activeSlide.id] !== undefined) return;
+    if (submittedAnswers[activeSlide.id] !== undefined || sendingAnswer.current) return;
+    sendingAnswer.current=true;
     setError(null);
-    setSubmittedAnswers((prev) => ({ ...prev, [activeSlide.id]: answerValue }));
+    // Preserve the user's tap as a playback gesture. The video remains hidden until the server accepts the answer.
+    waitingVideo.current?.play();
     try {
       await apiRequest(`/api/sessions/${sessionId}/answers`, {
         method: 'POST',
@@ -291,17 +295,21 @@ export const PlayJoinPage: React.FC = () => {
           answer: answerValue,
         }),
       });
+      setSubmittedAnswers((prev) => ({ ...prev, [activeSlide.id]: answerValue }));
       void refresh();
       window.setTimeout(() => {
         void refresh();
       }, 1900);
     } catch (err) {
+      waitingVideo.current?.stop();
       setSubmittedAnswers((prev) => {
         const copy = { ...prev };
         delete copy[activeSlide.id];
         return copy;
       });
       setError(err instanceof Error ? err.message : 'Falha ao enviar resposta.');
+    } finally {
+      sendingAnswer.current=false;
     }
   };
 
@@ -758,12 +766,16 @@ export const PlayJoinPage: React.FC = () => {
           </motion.div>
         )}
 
-        {/* Fullscreen waiting video during synchronized transition */}
+        {/* Countdown remains a normal transition, without video. */}
         {state.status === 'countdown' && (
-          <WaitingRoundVideo
-            key={`wait-countdown-${state.sessionId}-${state.currentSlideIndex}`}
-            roundKey={`countdown-${state.sessionId}-${state.currentSlideIndex}`}
-          />
+          <motion.div
+            key={`countdown-${state.sessionId}-${state.currentSlideIndex}`}
+            initial={{opacity:0,scale:0.96}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:0.97}}
+            className="bg-white text-[#14251E] rounded-2xl p-8 text-center space-y-2"
+          >
+            <p className="font-display text-xl font-bold text-[#102E24]">Próxima pergunta chegando</p>
+            <p className="text-sm text-[#14251E]/70">Prepare-se para responder.</p>
+          </motion.div>
         )}
 
         {/* PAUSED */}
@@ -784,6 +796,15 @@ export const PlayJoinPage: React.FC = () => {
           </motion.div>
         )}
 
+        {/* Preload during the question; display only after an accepted answer. */}
+        {state.status === 'question' && activeSlide && activeSlide.type !== 'info' && (
+          <WaitingRoundVideo
+            ref={waitingVideo}
+            key={`post-answer-${state.sessionId}-${activeSlide.id}`}
+            roundKey={`post-answer-${state.sessionId}-${activeSlide.id}`}
+            active={hasAnsweredCurrent}
+          />
+        )}
         {/* ACTIVE QUESTION */}
         {state.status === 'question' && activeSlide && (
           <motion.div
@@ -829,10 +850,7 @@ export const PlayJoinPage: React.FC = () => {
                   Slide informativo · Aguarde o próximo passo do aplicador.
                 </p>
               ) : hasAnsweredCurrent ? (
-                <WaitingRoundVideo
-                  key={`wait-answer-${state.sessionId}-${state.currentSlideIndex}`}
-                  roundKey={`post-answer-${state.sessionId}-${state.currentSlideIndex}`}
-                />
+                <p className="text-sm font-semibold text-[#235C41]">Resposta enviada. Aguarde a próxima etapa.</p>
               ) : (
                 <>
                   {/* Multiple choice & Poll */}
