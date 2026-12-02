@@ -374,8 +374,8 @@ export const PlayJoinPage: React.FC = () => {
             </Link>
             <div className="flex items-center gap-2.5">
               <SoundToggleButton variant="dark" />
-              <Link to="/" className="text-xs font-semibold text-[#235C41] hover:underline">
-                Voltar ao início
+              <Link to={user ? "/app" : "/"} className="text-xs font-semibold text-[#235C41] hover:underline">
+                {user ? "Voltar ao painel" : "Voltar ao início"}
               </Link>
             </div>
           </div>
@@ -442,14 +442,14 @@ export const PlayJoinPage: React.FC = () => {
                 <div className="p-4 rounded-2xl bg-[#090D0B] text-white border border-white/15 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#C5E5A0]">
-                      Novo jogo demo · 10 rodadas ao vivo
+                      Partida demo · 10 rodadas
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-white/10 font-mono text-xs font-bold tracking-wider text-white">
                       PIN 752840
                     </span>
                   </div>
                   <p className="text-xs text-white/75 leading-relaxed">
-                    Partida demonstrativa com 10 perguntas variadas, equipes simuladas, efeitos sonoros e pódio final.
+                    Partida de teste com dez rodadas, controlada pelo aplicador. Entre com seu nome e avatar.
                   </p>
                   <button
                     type="button"
@@ -457,7 +457,7 @@ export const PlayJoinPage: React.FC = () => {
                     onClick={() => lookupPinAndOpen('752840')}
                     className="w-full py-2.5 rounded-xl bg-[#C5E5A0] text-[#090D0B] text-xs font-bold hover:bg-white transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    Entrar no novo jogo demo (752840)
+                    Entrar na partida demo (752840)
                   </button>
                 </div>
                 </motion.form>
@@ -1190,7 +1190,7 @@ export const PlayJoinPage: React.FC = () => {
                 className="block w-full text-center py-3 rounded-xl bg-[#090D0B] text-white font-semibold text-sm hover:bg-[#1A241F] transition-colors"
               >
                 {state.pin === '752840'
-                  ? 'Jogar partida demo novamente'
+                  ? 'Voltar à sala de demonstração'
                   : 'Participar de outra atividade'}
               </Link>
             )}

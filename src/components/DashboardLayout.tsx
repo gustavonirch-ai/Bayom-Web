@@ -16,6 +16,7 @@ import {
   Settings,
   ShieldAlert,
   X,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { BrandMark } from './BrandMark';
@@ -47,6 +48,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     { to: '/app/atividades/nova', label: 'Criar atividade', icon: FilePlus2 },
     { to: '/app/modelos', label: 'Modelos', icon: BookOpen },
     { to: '/app/sessoes', label: 'Sessões', icon: Play },
+    { to: '/jogar', label: 'Participar de atividade', icon: Users },
     { to: '/app/relatorios', label: 'Relatórios', icon: BarChart3 },
     { to: '/app/biblioteca', label: 'Biblioteca', icon: Palette },
     { to: '/app/escola', label: 'Minha escola', icon: Building2 },
@@ -148,7 +150,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     { to: '/app', label: 'Início', icon: LayoutDashboard },
     { to: '/app/atividades', label: 'Atividades', icon: FolderKanban },
     { to: '/app/sessoes', label: 'Sessões', icon: Play },
-    { to: '/app/relatorios', label: 'Relatórios', icon: BarChart3 },
+    { to: '/jogar', label: 'Participar', icon: Users },
   ];
 
   return (
