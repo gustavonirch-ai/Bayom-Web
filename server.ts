@@ -53,14 +53,6 @@ import {
   getActivitySlides,
   submitAnswerTransactional,
 } from './server/realtime.ts';
-import {
-  DEMO_PIN,
-  DEMO_SESSION_ID,
-  disposeDemoSessionTimers,
-  ensureDemoLiveSession,
-  notifyDemoSessionAnswerSubmitted,
-  notifyDemoSessionParticipantJoined,
-} from './server/demoSession.ts';
 
 function safeParseJson<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== 'string' || !raw) return fallback;
@@ -231,7 +223,6 @@ function buildReportForSession(sessionId: string): SessionReportSummary | null {
 
 export function createBayomServer() {
   getDb();
-  ensureDemoLiveSession({ resetIfFinished: true });
   const app = express();
 
   app.set('trust proxy', 1);
@@ -1094,9 +1085,6 @@ export function createBayomServer() {
       res.status(400).json({ error: 'Informe um PIN numérico de 6 dígitos.' });
       return;
     }
-    if (pin === DEMO_PIN) {
-      ensureDemoLiveSession({ resetIfFinished: true });
-    }
     const db = getDb();
     const session = db
       .prepare(
@@ -1156,9 +1144,6 @@ export function createBayomServer() {
     const custom=avatarId==='custom';
     if(custom||customAvatarDataUrl||customAvatarAccessToken){
       if(!custom||!customAvatarDataUrl||!validCustomAvatar(customAvatarDataUrl)||!customAvatarAccessToken||!(await canUploadCustomAvatar(customAvatarAccessToken))){res.status(403).json({error:'Foto personalizada não autorizada.'});return;}
-    }
-    if (pin === DEMO_PIN) {
-      ensureDemoLiveSession({ resetIfFinished: true });
     }
     const db = getDb();
 
@@ -1320,9 +1305,6 @@ export function createBayomServer() {
 
       db.exec('COMMIT');
       broadcastSessionState(sessionId);
-      if (sessionId === DEMO_SESSION_ID) {
-        notifyDemoSessionParticipantJoined();
-      }
 
       res.status(201).json({
         sessionId,
@@ -1396,9 +1378,6 @@ export function createBayomServer() {
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
-    }
-    if (String(req.params.id) === DEMO_SESSION_ID) {
-      notifyDemoSessionAnswerSubmitted(parsed.data.slideId);
     }
     res.json({ ok: true, pointsAwarded: result.pointsAwarded });
   });
@@ -2017,9 +1996,6 @@ export function createBayomServer() {
     }
   });
 
-  server.on('close', () => {
-    disposeDemoSessionTimers();
-  });
 
   return { app, server, wss };
 }

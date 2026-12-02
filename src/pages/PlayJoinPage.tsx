@@ -439,27 +439,6 @@ export const PlayJoinPage: React.FC = () => {
                   {loading ? 'Buscando sala...' : 'Continuar'}
                 </button>
 
-                <div className="p-4 rounded-2xl bg-[#090D0B] text-white border border-white/15 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#C5E5A0]">
-                      Partida demo · 10 rodadas
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 font-mono text-xs font-bold tracking-wider text-white">
-                      PIN 752840
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/75 leading-relaxed">
-                    Partida de teste com dez rodadas, controlada pelo aplicador. Entre com seu nome e avatar.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => lookupPinAndOpen('752840')}
-                    className="w-full py-2.5 rounded-xl bg-[#C5E5A0] text-[#090D0B] text-xs font-bold hover:bg-white transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    Entrar na partida demo (752840)
-                  </button>
-                </div>
                 </motion.form>
               ) : (
                 <motion.form
@@ -1169,8 +1148,8 @@ export const PlayJoinPage: React.FC = () => {
 
             {state.status === 'finished' && (
               <Link
-                to={state.pin === '752840' ? '/jogar/752840' : '/jogar'}
-                onClick={(e) => {
+                to="/jogar"
+                onClick={() => {
                   try {
                     sessionStorage.removeItem(`bayom_session_${state.pin}`);
                   } catch {
@@ -1182,16 +1161,10 @@ export const PlayJoinPage: React.FC = () => {
                   setParticipantId(null);
                   setParticipantToken(null);
                   setState(null);
-                  if (state.pin === '752840') {
-                    e.preventDefault();
-                    void lookupPinAndOpen('752840');
-                  }
                 }}
                 className="block w-full text-center py-3 rounded-xl bg-[#090D0B] text-white font-semibold text-sm hover:bg-[#1A241F] transition-colors"
               >
-                {state.pin === '752840'
-                  ? 'Voltar à sala de demonstração'
-                  : 'Participar de outra atividade'}
+                Participar de outra atividade
               </Link>
             )}
           </motion.div>

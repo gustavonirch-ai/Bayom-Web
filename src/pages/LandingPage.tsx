@@ -644,7 +644,7 @@ export const LandingPage: React.FC = () => {
 
           <div className="lg:col-span-7 bayom-glass-dark rounded-2xl p-5 sm:p-7">
             <div className="flex items-center justify-between pb-4 border-b border-white/12 text-xs text-white/65">
-              <span>Exemplo interativo · PIN 752840</span>
+              <span>Exemplo ilustrativo de uma atividade</span>
               <span className="font-mono tabular-nums font-semibold text-[#C5E5A0]">00:24</span>
             </div>
 
