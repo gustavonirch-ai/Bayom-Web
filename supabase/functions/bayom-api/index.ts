@@ -75,7 +75,25 @@ Deno.serve(async(req)=>{
    }
    const user=await profile(result.user);return json({token:result.access_token,user},register?201:200,sessionHeaders(result));
   }
-  if(route==="auth/forgot-password"&&m==="POST"){const email=safe(body.email,120);if(!email.includes("@"))throw new HttpError(400,"Informe um e-mail válido.");try{await upstream("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})})}catch(e){if(e instanceof HttpError&&e.status===429)throw e;}return json({message:"Se o e-mail estiver cadastrado, você receberá instruções."})}
+  if(route==="auth/forgot-password"&&m==="POST"){
+   const email=safe(body.email,120).toLowerCase();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new HttpError(400,"Informe um e-mail válido.");
+   try{await upstream("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})})}
+   catch(e){if(e instanceof HttpError&&(e.status===429||e.status>=500))throw new HttpError(e.status,"Não foi possível enviar o código agora. Tente novamente mais tarde.");}
+   return json({message:"Se o e-mail estiver cadastrado, você receberá um código de recuperação."});
+  }
+  if(route==="auth/reset-password"&&m==="POST"){
+   const email=safe(body.email,120).toLowerCase(),token=typeof body.token==="string"?body.token.trim():"",password=body.password;
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\d{6}$/.test(token)||typeof password!=="string"||password.length<8||password.length>100)throw new HttpError(400,"Confira o e-mail, o código de seis dígitos e a nova senha.");
+   let session:any;
+   try{session=await upstream("/auth/v1/verify",{method:"POST",body:JSON.stringify({email,token,type:"recovery"})})}
+   catch(e){if(e instanceof HttpError&&(e.status===429||e.status>=500))throw e;throw new HttpError(400,"Código inválido ou expirado. Solicite outro código.");}
+   if(!session?.access_token)throw new HttpError(400,"Código inválido ou expirado.");
+   try{await upstream("/auth/v1/user",{method:"PUT",body:JSON.stringify({password})},anon,session.access_token)}
+   catch{throw new HttpError(400,"Não foi possível atualizar a senha. Solicite outro código e escolha uma senha diferente.");}
+   try{await upstream("/auth/v1/logout?scope=global",{method:"POST"},anon,session.access_token)}catch{}
+   return json({ok:true});
+  }
   if(route==="auth/logout"&&m==="POST"){const token=authToken(req);if(token)try{await upstream("/auth/v1/logout",{method:"POST"},anon,token)}catch{}const h=new Headers();h.append("Set-Cookie","bayom_access=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");return json({ok:true},200,h)}
   const u=await identity(req);const owner=u.id;
   if(route==="avatar-access"&&m==="POST"){const p=await permissions(u);if(!p.customAvatar)throw new HttpError(403,"Esta conta só pode usar a biblioteca Bayom.");return json({accessToken:authToken(req)});}

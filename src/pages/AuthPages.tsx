@@ -297,12 +297,12 @@ export const ForgotPasswordPage: React.FC = () => {
       return;
     }
     try {
-      const res = await apiRequest<{ message: string; resetTokenPreview?: string }>(
+      const res = await apiRequest<{ message: string }>(
         '/api/auth/forgot-password',
         { method: 'POST', body: JSON.stringify({ email: parsed.data.email }) },
       );
       setMessage(res.message);
-      if (res.resetTokenPreview) setToken(res.resetTokenPreview);
+      setToken('');
       setStep('reset');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na solicitação.');
@@ -320,8 +320,11 @@ export const ForgotPasswordPage: React.FC = () => {
     try {
       await apiRequest('/api/auth/reset-password', {
         method: 'POST',
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, email: email.trim().toLowerCase() }),
       });
+      setMessage(null);
+      setNewPassword('');
+      setToken('');
       setStep('done');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível redefinir a senha.');
@@ -396,12 +399,15 @@ export const ForgotPasswordPage: React.FC = () => {
                 className="space-y-4"
               >
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">Código de recuperação</label>
+                  <label className="block text-sm font-semibold mb-1.5">Código de recuperação (6 dígitos)</label>
                   <input
                     type="text"
                     required
                     value={token}
-                    onChange={(e) => setToken(e.target.value)}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
                   />
                 </div>

@@ -34,7 +34,7 @@ export const forgotPasswordSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-  token: z.string().min(8, 'Token de recuperação inválido.'),
+  token: z.string().trim().regex(/^\d{6}$/, 'Informe o código de seis dígitos.'),
   password: z
     .string()
     .min(8, 'A nova senha precisa ter pelo menos 8 caracteres.')
