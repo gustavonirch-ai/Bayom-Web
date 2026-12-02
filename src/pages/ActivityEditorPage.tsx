@@ -7,7 +7,6 @@ import {
   ArrowUp,
   Check,
   Copy,
-  Cpu,
   Eye,
   Play,
   Plus,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import { BAYOM_EASE, BAYOM_SNAPPY_SPRING, BAYOM_SPRING } from '../components/MotionPrimitives';
 import { apiRequest } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import type { Activity, CompetitionMode, MatchingPair, Slide, SlideType } from '../types/bayom';
 
 type DraftSlide = Omit<Slide, 'id' | 'activityId'> & { id?: string };
@@ -168,6 +168,8 @@ function createBlankSlide(type: SlideType, orderIndex: number): DraftSlide {
 export const ActivityEditorPage: React.FC = () => {
   const { id: paramId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  const {user}=useAuth();
+  const canReview=Boolean(user?.emailVerified && user.email.toLowerCase()==='gustavonirch@gmail.com');
 
   const [activityId, setActivityId] = useState<string | null>(paramId || null);
   const [draft, setDraft] = useState<DraftActivity>({
@@ -189,16 +191,6 @@ export const ActivityEditorPage: React.FC = () => {
   // Undo / Redo stacks
   const [undoStack, setUndoStack] = useState<DraftActivity[]>([]);
   const [redoStack, setRedoStack] = useState<DraftActivity[]>([]);
-
-  // Gemini AI Drawer
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiTopic, setAiTopic] = useState('');
-  const [aiGrade, setAiGrade] = useState('8º Ano');
-  const [aiCount, setAiCount] = useState(5);
-  const [aiDifficulty, setAiDifficulty] = useState<'basico' | 'intermediario' | 'avancado'>('intermediario');
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiPreviewSlides, setAiPreviewSlides] = useState<DraftSlide[] | null>(null);
 
   const hydratedRef = useRef(false);
   const autoSaveTimer = useRef<number | null>(null);
@@ -293,6 +285,21 @@ export const ActivityEditorPage: React.FC = () => {
   };
 
   const activeSlide = draft.slides[selectedIdx] || draft.slides[0];
+  const reviewKey=JSON.stringify([activityId,activeSlide]);
+  const [review,setReview]=useState<{key:string;label?:string;loading?:boolean;sources?:string[]}|null>(null);
+  const visibleReview=canReview&&review?.key===reviewKey?review:null;
+  useEffect(()=>{setReview(null);},[reviewKey,previewOpen,canReview]);
+  const showResearch=async()=>{
+    if(!canReview||visibleReview?.loading)return;
+    if(visibleReview){setReview(null);return;}
+    const key=reviewKey;
+    if(!activityId||!activeSlide?.id){setReview({key,label:'Salve e reabra a apresentação para consultar a pesquisa.'});return;}
+    setReview({key,loading:true});
+    try{
+      const data=await apiRequest<{review:{label:string;sources:string[]}|null}>(`/api/activities/${activityId}/answer-review`,{method:'POST',body:JSON.stringify({slideId:activeSlide.id})});
+      setReview(old=>old?.key===key?{key,label:data.review?.label||'Ainda não há pesquisa para esta versão salva. A tarefa verificará novamente.',sources:data.review?.sources}:old);
+    }catch(e){setReview(old=>old?.key===key?{key,label:e instanceof Error?e.message:'Não foi possível consultar.'}:old);}
+  };
 
   const updateActiveSlide = (patch: Partial<DraftSlide>) => {
     updateDraft((prev) => ({
@@ -352,47 +359,6 @@ export const ActivityEditorPage: React.FC = () => {
     navigate(`/app/apresentar/${res.sessionId}`);
   };
 
-  const handleGenerateAi = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAiError(null);
-    setAiLoading(true);
-    try {
-      const res = await apiRequest<{ slides: DraftSlide[] }>('/api/ai/generate-quiz', {
-        method: 'POST',
-        body: JSON.stringify({
-          topic: aiTopic,
-          gradeLevel: aiGrade,
-          questionCount: aiCount,
-          difficulty: aiDifficulty,
-          includeExplanations: true,
-        }),
-      });
-      setAiPreviewSlides(
-        res.slides.map((s, idx) => ({
-          ...s,
-          orderIndex: draft.slides.length + idx,
-          imageUrl: null,
-          scaleMin: 1,
-          scaleMax: 5,
-        })),
-      );
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Erro ao gerar com IA.');
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const approveAiSlides = () => {
-    if (!aiPreviewSlides) return;
-    updateDraft((prev) => ({
-      ...prev,
-      slides: [...prev.slides, ...aiPreviewSlides],
-    }));
-    setAiPreviewSlides(null);
-    setAiOpen(false);
-  };
-
   return (
     <div className="min-h-screen bg-[#F5F5EB] text-[#14251E] flex flex-col">
       {/* Top Bar */}
@@ -439,14 +405,6 @@ export const ActivityEditorPage: React.FC = () => {
             aria-label="Refazer"
           >
             <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAiOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#235C41]/30 text-[#235C41] text-xs font-semibold hover:bg-[#C5E5A0]/25 cursor-pointer"
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Assistente IA</span>
           </button>
           <button
             type="button"
@@ -1030,6 +988,10 @@ export const ActivityEditorPage: React.FC = () => {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              {canReview && <div className="space-y-2">
+                <button type="button" disabled={visibleReview?.loading} onClick={()=>void showResearch()} className="inline-flex items-center gap-2 rounded-lg border border-[#235C41]/30 px-3 py-2 text-xs font-semibold text-[#235C41]"><Eye className="w-4 h-4"/>{visibleReview?.loading?'Consultando…':visibleReview?'Ocultar resposta':'Mostrar resposta'}</button>
+                {visibleReview?.label && <div role="status" className="rounded-xl bg-[#F5F5EB] p-3 text-sm text-[#102E24]"><p className="text-xs font-bold mb-1">Pesquisa privada · versão salva</p><p>{visibleReview.label}</p>{visibleReview.sources?.filter(s=>typeof s==='string'&&/^https?:\/\//i.test(s)).slice(0,5).map(s=><a key={s} href={s} target="_blank" rel="noreferrer" className="block text-xs underline break-all mt-1">{s}</a>)}</div>}
+              </div>}
               <h3 className="font-display text-xl font-bold text-[#102E24]">{activeSlide.title}</h3>
               {activeSlide.body && <p className="text-sm text-[#14251E]/75">{activeSlide.body}</p>}
               <div className="space-y-2">
@@ -1044,138 +1006,6 @@ export const ActivityEditorPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Gemini AI Quiz Generator Modal */}
-      <AnimatePresence>
-        {aiOpen && (
-          <motion.div
-            key="ai-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16, ease: BAYOM_EASE }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#102E24]/70 backdrop-blur-xs p-4"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={BAYOM_SPRING}
-              className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-6 space-y-5 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Cpu className="w-5 h-5 text-[#235C41]" />
-                  <h2 className="font-display text-lg font-bold text-[#102E24]">
-                    Gerador de questões com IA
-                  </h2>
-                </div>
-                <button type="button" onClick={() => setAiOpen(false)} className="p-1.5 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-            {aiError && (
-              <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800">
-                {aiError}
-              </div>
-            )}
-
-            {!aiPreviewSlides ? (
-              <form onSubmit={handleGenerateAi} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Tema pedagógico</label>
-                  <input
-                    type="text"
-                    required
-                    value={aiTopic}
-                    onChange={(e) => setAiTopic(e.target.value)}
-                    placeholder="Ex.: Sistema Solar para turma do oitavo ano"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Série / Turma</label>
-                    <input
-                      type="text"
-                      value={aiGrade}
-                      onChange={(e) => setAiGrade(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#14251E]/20 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Quantidade</label>
-                    <input
-                      type="number"
-                      min={2}
-                      max={10}
-                      value={aiCount}
-                      onChange={(e) => setAiCount(Number(e.target.value) || 5)}
-                      className="w-full px-3 py-2 rounded-lg border border-[#14251E]/20 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Dificuldade</label>
-                    <select
-                      value={aiDifficulty}
-                      onChange={(e) =>
-                        setAiDifficulty(e.target.value as 'basico' | 'intermediario' | 'avancado')
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-[#14251E]/20 text-sm bg-white"
-                    >
-                      <option value="basico">Básico</option>
-                      <option value="intermediario">Intermediário</option>
-                      <option value="avancado">Avançado</option>
-                    </select>
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={aiLoading}
-                  className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] disabled:opacity-60 cursor-pointer"
-                >
-                  {aiLoading ? 'Gerando sugestões...' : 'Gerar rascunho para revisão'}
-                </button>
-              </form>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-xs font-semibold text-[#235C41]">
-                  Revise as questões sugeridas antes de adicionar à sua atividade:
-                </p>
-                <div className="space-y-3 max-h-72 overflow-y-auto">
-                  {aiPreviewSlides.map((s, idx) => (
-                    <div key={idx} className="p-3.5 rounded-xl bg-[#F5F5EB] space-y-1">
-                      <p className="font-semibold text-sm text-[#102E24]">
-                        {idx + 1}. {s.title}
-                      </p>
-                      <p className="text-xs text-[#14251E]/70">
-                        {s.options.map((o) => o.text).join(' · ')}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setAiPreviewSlides(null)}
-                    className="flex-1 py-2.5 rounded-lg border border-[#14251E]/20 text-sm font-semibold"
-                  >
-                    Descartar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={approveAiSlides}
-                    className="flex-1 py-2.5 rounded-lg bg-[#235C41] text-white text-sm font-semibold"
-                  >
-                    Aprovar e inserir ({aiPreviewSlides.length})
-                  </button>
-                </div>
-              </div>
-            )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

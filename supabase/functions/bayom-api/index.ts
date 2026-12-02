@@ -96,6 +96,17 @@ async function player(r:any,token:unknown){if(typeof token!=="string"||!uuid(tok
 async function host(req:Request,r:any){const u=await identity(req);if(u.id!==r.owner_id)throw new HttpError(403,"Somente o aplicador pode controlar esta sala.");return u}
 async function changeRoom(r:any,patch:any,status=r.status){const next=await db("bayom_live_sessions",{id:eq(r.id),revision:eq(String(r.revision))},"PATCH",{status,snapshot:{...r.snapshot,...patch},revision:Number(r.revision)+1,...(status==="finished"?{finished_at:new Date().toISOString()}:{})});if(!next.length)throw new HttpError(409,"A sala foi atualizada. Tente novamente.");return next[0]}
 function roomSlides(r:any){return Array.isArray(r.snapshot?.activity?.slides)?r.snapshot.activity.slides:[]}
+function canonicalJson(value:any):string{
+ if(Array.isArray(value))return "["+value.map(canonicalJson).join(",")+"]";
+ if(value!==null&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonicalJson(value[k])).join(",")+"}";
+ return JSON.stringify(value)??"null";
+}
+async function researchedAnswer(activityId:string,slide:any){
+ const rows=await db("bayom_private_answer_reviews",{activity_id:eq(activityId),slide_id:eq(slide.id),select:"question_snapshot,answer_label,sources,researched_at",limit:"1"});
+ const row=rows[0];
+ if(!row||canonicalJson(row.question_snapshot)!==canonicalJson(slide))return null;
+ return {label:row.answer_label,sources:row.sources,researchedAt:row.researched_at};
+}
 function correct(s:any,a:any){const c=s.correctAnswer;if(c==null)return false;if(s.type==="matching"&&Array.isArray(c)&&a&&typeof a==="object")return c.every((x:any)=>a[x.id]===x.right);if(s.type==="ordering"&&Array.isArray(c)&&Array.isArray(a))return c.length===a.length&&c.every((x:any,i:number)=>x===a[i]);if(s.type==="multiple_choice"||s.type==="true_false")return String(c)===String(a);return false}
 async function state(r:any){
  const snap=r.snapshot||{},activity=snap.activity||{},slides=roomSlides(r),idx=Number(snap.index??-1),s=slides[idx]||null,now=Date.now();
@@ -148,6 +159,8 @@ async function sessionRoutes(req:Request,route:string,m:string,body:any,url:URL)
   r=await advanceClock(r);
   const s=roomSlides(r)[r.snapshot.index];
   if(r.status!=="question"||!s||s.id!==body.slideId)throw new HttpError(409,"A rodada mudou.");
+  const researched=await researchedAnswer(r.activity_id,s);
+  if(researched)return json({slideId:s.id,...researched});
   let label:string|null=null;
   if(s.type==="multiple_choice"||s.type==="true_false"){
    const i=(s.options||[]).findIndex((o:any)=>String(o.id)===String(s.correctAnswer));
@@ -244,8 +257,15 @@ Deno.serve(async(req)=>{
   if(route==="auth/admin-bootstrap-status"&&m==="GET")return json({adminClaimed:true,passcodeConfigured:false});
   if(route==="activities"&&m==="GET"){const rows=await db("bayom_activities",{owner_id:eq(owner),archived:url.searchParams.get("archived")==="1"?"eq.true":"eq.false",select:"*",order:"updated_at.desc",limit:"500"});const q=(url.searchParams.get("q")||"").toLowerCase();let activities=rows.filter((r:any)=>r.id!==RETIRED_TEST_ACTIVITY).map((r:any)=>mapActivity(r,false)).filter((a:any)=>(a.title+" "+a.description).toLowerCase().includes(q));if(url.searchParams.get("sort")==="title")activities.sort((a:any,b:any)=>a.title.localeCompare(b.title));const count=await db("bayom_activities",{owner_id:eq(owner),archived:"eq.false",select:"id"});return json({activities,activeCount:count.length,limits})}
   if(route==="activities"&&m==="POST")return json({activity:await createActivity(owner,body)},201);
-  const match=/^activities\/([^/]+)(?:\/(duplicate|archive))?$/.exec(route);
+  const match=/^activities\/([^/]+)(?:\/(duplicate|archive|answer-review))?$/.exec(route);
   if(match){const [,id,action]=match;const row=await owned(id,owner);const filters={id:eq(id),owner_id:eq(owner)};
+   if(action==="answer-review"&&m==="POST"){
+    if(u.email?.toLowerCase()!=="gustavonirch@gmail.com")throw new HttpError(403,"Revisão privada indisponível.");
+    const slide=(row.data.slides||[]).find((s:any)=>s.id===body.slideId);
+    if(!slide)throw new HttpError(404,"Salve e reabra a apresentação.");
+    const review=await researchedAnswer(id,slide);
+    return json({slideId:slide.id,review});
+   }
    if(!action&&m==="GET")return json({activity:mapActivity(row)});
    if(!action&&m==="PUT"){const data=activityData(body);const updated=(await db("bayom_activities",filters,"PATCH",{data,updated_at:new Date().toISOString()}))[0];return json({activity:mapActivity(updated)})}
    if(action==="archive"&&m==="PATCH"){const archived=body.archived===true;await db("bayom_activities",filters,"PATCH",{archived,updated_at:new Date().toISOString()});return json({ok:true,archived})}
