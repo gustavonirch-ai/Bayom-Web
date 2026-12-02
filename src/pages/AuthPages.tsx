@@ -281,6 +281,16 @@ export const RegisterPage: React.FC = () => {
 };
 
 export const ForgotPasswordPage: React.FC = () => {
+  const busyRef = React.useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  React.useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -290,33 +300,45 @@ export const ForgotPasswordPage: React.FC = () => {
 
   const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current || Date.now() < retryAt) return;
     setError(null);
     const parsed = forgotPasswordSchema.safeParse({ email });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || 'E-mail inválido.');
       return;
     }
+    busyRef.current = true;
+    setBusy(true);
     try {
       const res = await apiRequest<{ message: string }>(
         '/api/auth/forgot-password',
         { method: 'POST', body: JSON.stringify({ email: parsed.data.email }) },
       );
-      setMessage(res.message);
+      setEmail(parsed.data.email);
+      setRetryAt(Date.now() + 60000);
+      setNow(Date.now());
+      setMessage(res.message + ' Utilize somente o código do e-mail mais recente.');
       setToken('');
       setStep('reset');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na solicitação.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
     setError(null);
     const parsed = resetPasswordSchema.safeParse({ token, password: newPassword });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || 'Verifique os campos.');
       return;
     }
+    busyRef.current = true;
+    setBusy(true);
     try {
       await apiRequest('/api/auth/reset-password', {
         method: 'POST',
@@ -328,6 +350,9 @@ export const ForgotPasswordPage: React.FC = () => {
       setStep('done');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível redefinir a senha.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -373,6 +398,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   <label className="block text-sm font-semibold mb-1.5">E-mail da conta</label>
                   <input
                     type="email"
+                    disabled={busy}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -381,9 +407,10 @@ export const ForgotPasswordPage: React.FC = () => {
                 </div>
                 <button
                   type="submit"
+                  disabled={busy || remaining > 0}
                   className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer"
                 >
-                  Solicitar código de redefinição
+                  {busy ? 'Enviando código...' : remaining > 0 ? 'Aguarde ' + remaining + ' s' : 'Solicitar código de redefinição'}
                 </button>
               </motion.form>
             )}
@@ -426,7 +453,10 @@ export const ForgotPasswordPage: React.FC = () => {
                   type="submit"
                   className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer"
                 >
-                  Redefinir senha
+                  {busy ? 'Redefinindo...' : 'Redefinir senha'}
+                </button>
+                <button type="button" disabled={busy || remaining > 0} onClick={() => { setToken(''); setError(null); setMessage(null); setStep('request'); }} className="w-full text-sm text-[#235C41] underline disabled:opacity-50">
+                  {remaining > 0 ? 'Solicitar novo código em ' + remaining + ' s' : 'Solicitar novo código'}
                 </button>
               </motion.form>
             )}
