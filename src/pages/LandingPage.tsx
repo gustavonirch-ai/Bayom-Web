@@ -34,7 +34,6 @@ import { BrandWordmark } from '../components/BrandMark';
 import { PublicLayout } from '../components/PublicLayout';
 import { BAYOM_AVATARS } from '../data/avatars';
 import { useAuth } from '../contexts/AuthContext';
-import { playCorrect, playWrong } from '../lib/sound';
 
 import { CardArtwork } from '../components/CardArtwork';
 import hdCardQuiz from '../assets/images/hd_card_quiz_multipla_1796142175181.jpg';
@@ -62,27 +61,27 @@ const MOBILE_DECK_CARDS = [
   {
     id: 'quiz',
     label: 'Quiz ao vivo',
-    meta: '32 equipes',
-    score: '1.420',
-    unit: 'pts acumulados',
+    meta: 'Pontuação em tempo real',
+    score: 'Quiz',
+    unit: 'Atividades interativas',
     image: CARD_ART.quiz,
     bgColor: '#7FA37B',
   },
   {
     id: 'enquete',
     label: 'Enquete rápida',
-    meta: '94% respostas',
-    score: '752 840',
-    unit: 'PIN da sala ativa',
+    meta: 'Entrada por PIN',
+    score: 'Enquete',
+    unit: 'Opinião da turma',
     image: CARD_ART.poll,
     bgColor: '#7FA37B',
   },
   {
     id: 'equipe',
     label: 'Modo equipes',
-    meta: '8 grupos',
-    score: '12 / 15',
-    unit: 'rodadas concluídas',
+    meta: 'Colaboração',
+    score: 'Equipes',
+    unit: 'Aprendizagem em grupo',
     image: CARD_ART.teamWork,
     bgColor: '#8CA874',
   },
@@ -182,20 +181,6 @@ export const LandingPage: React.FC = () => {
   const [mobileFormatFilter, setMobileFormatFilter] = useState<string>('Todos');
   const [mobileFormatQuery, setMobileFormatQuery] = useState('');
 
-  const [demoTab, setDemoTab] = useState<'quiz' | 'enquete' | 'nuvem'>('quiz');
-  const [demoSelected, setDemoSelected] = useState<string | null>(null);
-  const [demoPollVotes, setDemoPollVotes] = useState<Record<string, number>>({
-    a: 11,
-    b: 7,
-    c: 14,
-  });
-  const [demoWords, setDemoWords] = useState([
-    { word: 'estratégia', count: 6 },
-    { word: 'equipe', count: 5 },
-    { word: 'descoberta', count: 4 },
-    { word: 'geometria', count: 3 },
-  ]);
-  const [newDemoWord, setNewDemoWord] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showcaseFilter, setShowcaseFilter] = useState<string>('Todos');
 
@@ -225,20 +210,6 @@ export const LandingPage: React.FC = () => {
     } else {
       navigate('/jogar');
     }
-  };
-
-  const handleAddDemoWord = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = newDemoWord.trim().toLowerCase().slice(0, 20);
-    if (!cleaned) return;
-    setDemoWords((prev) => {
-      const idx = prev.findIndex((item) => item.word === cleaned);
-      if (idx >= 0) {
-        return prev.map((item, i) => (i === idx ? { ...item, count: item.count + 1 } : item));
-      }
-      return [{ word: cleaned, count: 2 }, ...prev.slice(0, 7)];
-    });
-    setNewDemoWord('');
   };
 
   return (
@@ -293,7 +264,6 @@ export const LandingPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setActiveDeckIdx(0);
-                  setDemoTab('quiz');
                 }}
                 className="hover:text-white hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
               >
@@ -303,7 +273,6 @@ export const LandingPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setActiveDeckIdx(1);
-                  setDemoTab('enquete');
                 }}
                 className="hover:text-white hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
               >
@@ -313,7 +282,6 @@ export const LandingPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setActiveDeckIdx(2);
-                  setDemoTab('nuvem');
                 }}
                 className="hover:text-white hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
               >
@@ -593,235 +561,19 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. INTERACTIVE PRODUCT DEMONSTRATION IN OBSIDIAN BLACK GLASS */}
-      <section
-        id="produto"
-        className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto"
-      >
-        <MotionReveal className="bayom-obsidian-canvas text-white rounded-3xl p-6 sm:p-10 border border-white/12 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.65)] grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-5 space-y-5">
-            <p className="text-xs font-semibold text-[#C5E5A0]">01. Demonstração interativa</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white text-balance">
-              Experimente a dinâmica antes mesmo de abrir uma sala
-            </h2>
-            <p className="text-sm sm:text-base text-white/75 leading-relaxed">
-              Alterne entre os modos ao lado para testar como o participante interage no celular enquanto o aplicador acompanha os resultados instantaneamente.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'quiz' as const, label: 'Quiz de múltipla escolha' },
-                { id: 'enquete' as const, label: 'Enquete em tempo real' },
-                { id: 'nuvem' as const, label: 'Nuvem de palavras' },
-              ].map((tab) => {
-                const active = demoTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setDemoTab(tab.id);
-                      if (tab.id === 'quiz') setDemoSelected(null);
-                    }}
-                    className={`relative px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'text-[#090D0B]'
-                        : 'bg-white/8 text-white/85 border border-white/15 hover:bg-white/14'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="demo-tab-pill"
-                        transition={BAYOM_SNAPPY_SPRING}
-                        className="absolute inset-0 rounded-full bg-[#C5E5A0]"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
+      {/* 2. PRODUCT OVERVIEW */}
+      <section id="produto" className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <MotionReveal className="bayom-obsidian-canvas text-white rounded-3xl p-6 sm:p-10 border border-white/12 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+          <div className="space-y-4">
+            <p className="text-xs font-semibold text-[#C5E5A0]">01. Aprendizagem interativa</p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white text-balance">Aprenda, participe e acompanhe os resultados em tempo real</h2>
+            <p className="text-sm sm:text-base text-white/75 leading-relaxed">Crie atividades para sua turma ou participe de uma sala aberta pelo aplicador usando o PIN de seis dígitos. Participantes não precisam criar conta.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/jogar" className="px-5 py-3 rounded-full bg-[#C5E5A0] text-[#090D0B] font-bold text-sm">Participar de uma atividade</Link>
+              <Link to={user?'/app':'/entrar'} className="px-5 py-3 rounded-full border border-white/25 font-semibold text-sm">Acessar painel</Link>
             </div>
           </div>
-
-          <div className="lg:col-span-7 bayom-glass-dark rounded-2xl p-5 sm:p-7">
-            <div className="flex items-center justify-between pb-4 border-b border-white/12 text-xs text-white/65">
-              <span>Exemplo ilustrativo de uma atividade</span>
-              <span className="font-mono tabular-nums font-semibold text-[#C5E5A0]">00:24</span>
-            </div>
-
-            <AnimatePresence mode="wait">
-              {demoTab === 'quiz' && (
-                <motion.div
-                  key="demo-quiz"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: BAYOM_EASE }}
-                  className="pt-5 space-y-4"
-                >
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-white">
-                    Qual bioma brasileiro cobre cerca de metade do território nacional e abriga a maior bacia hidrográfica do planeta?
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {[
-                      { id: 'a', label: 'Cerrado', correct: false },
-                      { id: 'b', label: 'Amazônia', correct: true },
-                      { id: 'c', label: 'Caatinga', correct: false },
-                      { id: 'd', label: 'Pantanal', correct: false },
-                    ].map((opt) => {
-                      const chosen = demoSelected === opt.id;
-                      const showResult = demoSelected !== null;
-                      return (
-                        <motion.button
-                          key={opt.id}
-                          type="button"
-                          data-sound="answer"
-                          whileHover={{ y: -2 }}
-                          whileTap={{ scale: 0.98 }}
-                          transition={{ duration: 0.14 }}
-                          onClick={() => {
-                            setDemoSelected(opt.id);
-                            if (opt.correct) {
-                              playCorrect();
-                            } else {
-                              playWrong();
-                            }
-                          }}
-                          className={`min-h-[52px] px-4 py-3 rounded-xl border text-left text-sm font-semibold transition-colors flex items-center justify-between cursor-pointer ${
-                            showResult && opt.correct
-                              ? 'bg-[#235C41] text-white border-[#C5E5A0]/60'
-                              : showResult && chosen && !opt.correct
-                                ? 'bg-white/15 text-white border-white/30'
-                                : 'bg-white/6 text-white border-white/12 hover:border-[#C5E5A0]/60 hover:bg-white/10'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {showResult && opt.correct && (
-                            <span className="text-xs font-bold text-[#C5E5A0]">Correta</span>
-                          )}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                  <AnimatePresence>
-                    {demoSelected && (
-                      <motion.p
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2, ease: BAYOM_EASE }}
-                        className="text-xs sm:text-sm text-white/85 bg-white/6 p-3.5 rounded-lg border border-white/12"
-                      >
-                        Explicação educativa: A Amazônia representa aproximadamente 49% do território brasileiro e concentra a bacia do rio Amazonas.
-                      </motion.p>
-                    )}
-                  </AnimatePresence>
-                </motion.div>
-              )}
-
-              {demoTab === 'enquete' && (
-                <motion.div
-                  key="demo-enquete"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: BAYOM_EASE }}
-                  className="pt-5 space-y-4"
-                >
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-white">
-                    Qual formato de revisão sua turma prefere antes das avaliações?
-                  </h3>
-                  <div className="space-y-2.5">
-                    {[
-                      { id: 'a', label: 'Desafios curtos em dupla' },
-                      { id: 'b', label: 'Quiz individual sem tempo limite' },
-                      { id: 'c', label: 'Torneio entre equipes da sala' },
-                    ].map((item) => {
-                      const total = demoPollVotes.a + demoPollVotes.b + demoPollVotes.c;
-                      const count = demoPollVotes[item.id];
-                      const pct = Math.round((count / total) * 100);
-                      return (
-                        <motion.button
-                          key={item.id}
-                          type="button"
-                          whileTap={{ scale: 0.99 }}
-                          onClick={() =>
-                            setDemoPollVotes((prev) => ({
-                              ...prev,
-                              [item.id]: prev[item.id] + 1,
-                            }))
-                          }
-                          className="w-full text-left bg-white/6 rounded-xl border border-white/12 p-3.5 hover:border-[#C5E5A0]/50 transition-colors cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between text-sm font-semibold text-white">
-                            <span>{item.label}</span>
-                            <span className="font-mono tabular-nums text-[#C5E5A0]">
-                              {pct}% ({count})
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 rounded-full bg-white/12 overflow-hidden">
-                            <motion.div
-                              className="h-full bg-[#C5E5A0] origin-left rounded-full"
-                              initial={{ scaleX: 0 }}
-                              animate={{ scaleX: pct / 100 }}
-                              transition={{ duration: 0.35, ease: BAYOM_EASE }}
-                            />
-                          </div>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-
-              {demoTab === 'nuvem' && (
-                <motion.div
-                  key="demo-nuvem"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: BAYOM_EASE }}
-                  className="pt-5 space-y-4"
-                >
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-white">
-                    Escreva uma palavra que resume o trabalho em equipe de hoje:
-                  </h3>
-                  <form onSubmit={handleAddDemoWord} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newDemoWord}
-                      onChange={(e) => setNewDemoWord(e.target.value)}
-                      placeholder="Digite uma palavra..."
-                      maxLength={20}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-[#C5E5A0]"
-                    />
-                    <button
-                      type="submit"
-                      className="px-4 py-2.5 rounded-xl bg-[#C5E5A0] text-[#090D0B] text-sm font-bold hover:bg-white active:scale-[0.97] transition-all cursor-pointer"
-                    >
-                      Enviar
-                    </button>
-                  </form>
-                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 p-4 bg-white/5 rounded-xl border border-white/12">
-                    <AnimatePresence>
-                      {demoWords.map((w) => (
-                        <motion.span
-                          key={w.word}
-                          layout
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={BAYOM_SPRING}
-                          className="font-display font-bold text-[#C5E5A0]"
-                          style={{ fontSize: `${Math.min(28, 13 + w.count * 2)}px` }}
-                        >
-                          {w.word}
-                        </motion.span>
-                      ))}
-                    </AnimatePresence>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <CardArtwork src={CARD_ART.teamWork} alt="Turma participando de atividade colaborativa" bgColor="#8CA874" className="rounded-2xl aspect-[4/3]"/>
         </MotionReveal>
       </section>
 
@@ -1138,39 +890,6 @@ export const LandingPage: React.FC = () => {
             </h2>
             <p className="text-sm sm:text-base text-[#14251E]/80 leading-relaxed">
               O ranking acompanha mudanças de posição a cada rodada e valoriza os três primeiros colocados no pódio final, sempre respeitando o modo escolhido pelo aplicador.
-            </p>
-            <div className="bayom-glass rounded-2xl divide-y divide-[#14251E]/10">
-              {[
-                { pos: 1, name: 'Equipe Dinossauro Clássico', av: 'av-51-dinossauro-1', score: 940, delta: '+2' },
-                { pos: 2, name: 'Equipe Pato Estiloso', av: 'av-56-pato-1', score: 880, delta: '0' },
-                { pos: 3, name: 'Equipe Lobo Capitão', av: 'av-06-lobo-1', score: 820, delta: '+1' },
-              ].map((row, idx) => (
-                <motion.div
-                  key={row.pos}
-                  initial={{ opacity: 0, x: -10 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.3, delay: idx * 0.06, ease: BAYOM_EASE }}
-                  className="px-4 py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="font-mono tabular-nums font-bold text-sm w-5 text-[#235C41]">
-                      #{row.pos}
-                    </span>
-                    <AvatarIllustration avatarId={row.av} size={36} />
-                    <span className="text-sm font-semibold text-[#14251E] truncate">
-                      {row.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4 shrink-0 text-xs font-mono tabular-nums">
-                    <span className="text-[#377653]">{row.delta} pos</span>
-                    <span className="font-bold text-sm text-[#102E24]">{row.score} pts</span>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-            <p className="text-xs text-[#14251E]/60">
-              Exemplo ilustrativo de placar durante uma sessão de quiz.
             </p>
           </div>
 

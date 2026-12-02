@@ -451,7 +451,6 @@ export const PlayJoinPage: React.FC = () => {
                   {loading ? 'Buscando sala...' : 'Continuar'}
                 </button>
 
-                {user?.emailVerified && user.email.toLowerCase()==='gustavonirch@gmail.com' && <button type="button" disabled={loading} onClick={()=>void lookupPinAndOpen('752841')} className="w-full rounded-xl border border-[#235C41]/30 py-3 text-sm font-semibold text-[#235C41]">Testar partida privada · 10 NPCs</button>}
                 </motion.form>
               ) : (
                 <motion.form
