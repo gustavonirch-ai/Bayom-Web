@@ -21,7 +21,8 @@ import { AvatarPickerModal } from '../components/AvatarPickerModal';
 import { BrandMark } from '../components/BrandMark';
 import { SoundToggleButton } from '../components/SoundControls';
 import { WaitingRoundVideo, type WaitingVideoHandle } from '../components/WaitingRoundVideo';
-import { BAYOM_AVATARS } from '../data/avatars';
+import { BAYOM_AVATARS, canChooseExclusiveAvatars, getExclusiveAvatar } from '../data/avatars';
+import { RoundLeaderboard } from '../components/RoundLeaderboard';
 import { useSessionSocket } from '../hooks/useSessionSocket';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -76,6 +77,9 @@ export const PlayJoinPage: React.FC = () => {
   const [avatarId,setAvatarId]=useState('');
   const [avatarPickerOpen,setAvatarPickerOpen]=useState(false);
   const [customPhoto,setCustomPhoto]=useState<string|null>(null);
+  const allowExclusive=canChooseExclusiveAvatars(user);
+  const exclusiveAvatar=allowExclusive?getExclusiveAvatar(avatarId):undefined;
+  useEffect(()=>{if(!allowExclusive)setAvatarId(prev=>getExclusiveAvatar(prev)?'':prev);},[allowExclusive]);
   const [specialToken,setSpecialToken]=useState('');
   const [specialLoading,setSpecialLoading]=useState(false);
   const unlockPhoto=async()=>{setSpecialLoading(true);setError(null);try{const result=await apiRequest<{accessToken:string}>('/api/avatar-access',{method:'POST',body:JSON.stringify({})});setSpecialToken(result.accessToken);}catch(err){setError(err instanceof Error?err.message:'Acesso indisponível.');}finally{setSpecialLoading(false);}};
@@ -252,11 +256,11 @@ export const PlayJoinPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           pin: lookupInfo.pin,
-          nickname: nickname.trim(),
+          nickname: exclusiveAvatar?.name ?? nickname.trim(),
           avatarId,
           ...(customPhoto ? {customAvatarDataUrl:customPhoto,customAvatarAccessToken:specialToken}:{}),
-          teamAction,
-          teamCode: teamAction === 'join' ? teamCodeInput.trim().toUpperCase() : undefined,
+          teamAction: exclusiveAvatar ? 'create' : teamAction,
+          teamCode: !exclusiveAvatar && teamAction === 'join' ? teamCodeInput.trim().toUpperCase() : undefined,
         }),
       });
       try {
@@ -475,8 +479,8 @@ export const PlayJoinPage: React.FC = () => {
                 )}
 
                 <div className="space-y-3 p-3.5 rounded-xl bg-[#F5F5EB] border border-[#14251E]/10">
-                  <div className="flex gap-4 items-center"><AvatarIllustration avatarId={avatarId} customDataUrl={customPhoto} size={64}/><div><p className="text-sm font-bold">{customPhoto?'Foto personalizada':BAYOM_AVATARS.find(a=>a.id===avatarId)?.name||'Escolha a foto da equipe'}</p><button type="button" className="text-sm font-semibold text-[#235C41] underline" onClick={()=>setAvatarPickerOpen(true)}>Abrir biblioteca Bayom</button></div></div>
-                  <AvatarPickerModal open={avatarPickerOpen} selectedId={avatarId} onClose={()=>setAvatarPickerOpen(false)} onSelect={id=>{setAvatarId(id);setCustomPhoto(null);}}/>
+                  <div className="flex gap-4 items-center"><AvatarIllustration avatarId={avatarId} customDataUrl={customPhoto} size={64}/><div><p className="text-sm font-bold">{customPhoto?'Foto personalizada':exclusiveAvatar?.name||BAYOM_AVATARS.find(a=>a.id===avatarId)?.name||'Escolha a foto da equipe'}</p><button type="button" className="text-sm font-semibold text-[#235C41] underline" onClick={()=>setAvatarPickerOpen(true)}>Abrir biblioteca Bayom</button></div></div>
+                  <AvatarPickerModal open={avatarPickerOpen} selectedId={avatarId} allowExclusive={allowExclusive} onClose={()=>setAvatarPickerOpen(false)} onSelect={id=>{const special=allowExclusive?getExclusiveAvatar(id):undefined;setAvatarId(id);setCustomPhoto(null);if(special){setNickname(special.name);setIdeasOpen(false);setTeamAction('create');}}}/>
                   {user?.canUploadCustomAvatar && (!specialToken ? <button type="button" disabled={specialLoading} className="text-xs font-semibold text-[#235C41] underline" onClick={unlockPhoto}>{specialLoading?'Validando…':'Ativar foto personalizada'}</button> : <label className="block text-sm font-semibold text-[#235C41]">Enviar imagem do dispositivo<input type="file" accept="image/png,image/jpeg,image/webp" className="block w-full mt-2 text-xs" onChange={e=>void choosePhoto(e.target.files?.[0])}/></label>)}
                 </div>
                 <div>
@@ -488,6 +492,7 @@ export const PlayJoinPage: React.FC = () => {
                       type="button"
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.96 }}
+                      disabled={!!exclusiveAvatar}
                       onClick={() => {
                         setIdeasOpen((prev) => !prev);
                         if (!ideasOpen) setIdeasSeed((s) => s + 1);
@@ -512,7 +517,8 @@ export const PlayJoinPage: React.FC = () => {
                       required
                       minLength={2}
                       maxLength={28}
-                      value={nickname}
+                      value={exclusiveAvatar?.name ?? nickname}
+                      readOnly={!!exclusiveAvatar}
                       onChange={(e) => setNickname(e.target.value)}
                       placeholder="Ex.: Esquadrão Cometa"
                       className={`w-full px-3.5 py-3 rounded-xl border text-base transition-colors ${
@@ -524,7 +530,7 @@ export const PlayJoinPage: React.FC = () => {
                   </motion.div>
 
                   <AnimatePresence initial={false}>
-                    {ideasOpen && (
+                    {ideasOpen && !exclusiveAvatar && (
                       <motion.div
                         key="ideas-drawer"
                         initial={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -1111,6 +1117,7 @@ export const PlayJoinPage: React.FC = () => {
                 {state.revealData.explanation}
               </div>
             )}
+            {state.rankingEnabled && state.leaderboard.length > 0 && <RoundLeaderboard entries={state.leaderboard} round={state.currentSlideIndex+1} mine={me?.teamId || participantId || undefined}/>}
           </motion.div>
         )}
 
@@ -1134,22 +1141,7 @@ export const PlayJoinPage: React.FC = () => {
             </div>
 
             {state.rankingEnabled && state.leaderboard.length > 0 ? (
-              <div className="divide-y divide-[#14251E]/10 border-y border-[#14251E]/10">
-                {state.leaderboard.slice(0, 10).map((entry) => (
-                  <div key={entry.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-mono font-bold text-sm w-6 text-[#235C41]">
-                        #{entry.rank}
-                      </span>
-                      <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={36} />
-                      <span className="font-semibold text-sm truncate">{entry.name}</span>
-                    </div>
-                    <span className="font-mono tabular-nums font-bold text-sm text-[#102E24]">
-                      {entry.score} pts
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <RoundLeaderboard entries={state.leaderboard} round={state.currentSlideIndex+1} mine={me?.teamId || participantId || undefined} final={state.status==='finished'}/>
             ) : (
               <p className="text-sm text-[#14251E]/75">
                 Obrigado por participar desta atividade colaborativa no Bayom.

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { BAYOM_EASE, BAYOM_SPRING } from '../components/MotionPrimitives';
+import { BAYOM_EASE } from '../components/MotionPrimitives';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AvatarIllustration } from '../components/AvatarIllustration';
+import { RoundLeaderboard } from '../components/RoundLeaderboard';
 import { BrandMark } from '../components/BrandMark';
 import { SoundToggleButton } from '../components/SoundControls';
 import { useSessionSocket } from '../hooks/useSessionSocket';
@@ -436,6 +437,7 @@ export const HostPresentPage: React.FC = () => {
                     {state.revealData?.explanation || hostFullSlide?.explanation}
                   </div>
                 )}
+                {state.status==='reveal' && state.rankingEnabled && state.leaderboard.length>0 && <RoundLeaderboard entries={state.leaderboard} round={state.currentSlideIndex+1}/>}
               </motion.div>
             )}
 
@@ -468,63 +470,7 @@ export const HostPresentPage: React.FC = () => {
             </div>
 
             {state.rankingEnabled && state.leaderboard.length > 0 ? (
-              <>
-                {state.status === 'finished' && state.leaderboard.length >= 1 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-2">
-                    {[1, 0, 2].map((idx) => {
-                      const entry = state.leaderboard[idx];
-                      if (!entry) return <div key={idx} className="hidden sm:block" />;
-                      const isFirst = idx === 0;
-                      return (
-                        <motion.div
-                          key={entry.id}
-                          initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          transition={{ ...BAYOM_SPRING, delay: isFirst ? 0.14 : idx === 1 ? 0.06 : 0.22 }}
-                          className={`rounded-2xl p-5 text-center border ${
-                            isFirst
-                              ? 'bg-[#102E24] text-white border-[#102E24] sm:py-8'
-                              : 'bg-[#F5F5EB] text-[#102E24] border-[#14251E]/15'
-                          }`}
-                        >
-                          <p className={`font-mono text-xs font-bold ${isFirst ? 'text-[#C5E5A0]' : 'text-[#235C41]'}`}>
-                            {entry.rank}º lugar
-                          </p>
-                          <div className="my-3 flex justify-center">
-                            <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={isFirst ? 80 : 64} />
-                          </div>
-                          <p className="font-display font-bold text-base truncate">{entry.name}</p>
-                          <p className="font-mono tabular-nums font-extrabold text-lg mt-1">
-                            {entry.score} pts
-                          </p>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="divide-y divide-[#14251E]/10 border-t border-[#14251E]/10">
-                  {state.leaderboard.map((entry) => (
-                    <div key={entry.id} className="py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-mono font-bold text-sm w-6 text-[#235C41]">
-                          #{entry.rank}
-                        </span>
-                        <AvatarIllustration avatarId={entry.avatarId} customDataUrl={entry.customAvatarDataUrl} size={36} />
-                        <span className="font-semibold text-sm truncate">{entry.name}</span>
-                      </div>
-                      <div className="flex items-center gap-4 font-mono tabular-nums text-xs">
-                        {entry.deltaRank !== 0 && (
-                          <span className="text-[#377653]">
-                            {entry.deltaRank > 0 ? `+${entry.deltaRank}` : entry.deltaRank} pos
-                          </span>
-                        )}
-                        <span className="font-bold text-sm text-[#102E24]">{entry.score} pts</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
+              <RoundLeaderboard entries={state.leaderboard} round={state.currentSlideIndex+1} final={state.status==='finished'}/>
             ) : (
               <p className="text-sm text-[#14251E]/75">
                 Atividade conduzida em modo colaborativo sem ranking competitivo.

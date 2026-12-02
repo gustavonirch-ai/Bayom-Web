@@ -352,6 +352,20 @@ export const BAYOM_AVATARS = [
   }
 ];
 export type BayomAvatar = typeof BAYOM_AVATARS[number];
+
+// Reserved options do not belong to the public catalog or /api/avatars.
+export const EXCLUSIVE_AVATARS = [
+  { id: 'exclusive-banana', animal: 'Banana', theme: 'Exclusivos', name: 'Minions', imageUrl: '/images/exclusivos/banana.webp' },
+  { id: 'exclusive-aranha', animal: 'Homem-Aranha', theme: 'Exclusivos', name: 'Aranha', imageUrl: '/images/exclusivos/aranha.webp' },
+  { id: 'exclusive-palhacinho', animal: 'Palhaço', theme: 'Exclusivos', name: 'palhaçinho', imageUrl: '/images/exclusivos/palhacinho.webp' },
+  { id: 'exclusive-patinho', animal: 'Patinho', theme: 'Exclusivos', name: 'patinho amarelinho', imageUrl: '/images/exclusivos/patinho.webp' },
+] satisfies BayomAvatar[];
+export const DUCK_AVATAR_ID = 'exclusive-patinho';
+export const DUCK_RANKING_VIDEO = '/videos/patinho-amarelinho.mp4';
+export const getExclusiveAvatar = (id?: string | null) => EXCLUSIVE_AVATARS.find(a => a.id === id);
+export const canChooseExclusiveAvatars = (user?: { email?: string; emailVerified?: boolean; canUploadCustomAvatar?: boolean } | null) =>
+  user?.emailVerified === true && user?.canUploadCustomAvatar === true && user.email?.toLowerCase() === 'gustavonirch@gmail.com';
+
 export type AnimalSpecies = string;
 export type AvatarTheme = string;
 export type AvatarCategory = string;
@@ -361,4 +375,4 @@ export const AVATAR_ANIMALS = [...new Set(BAYOM_AVATARS.map(a=>a.animal))].sort(
 export const AVATAR_THEMES = [...new Set(BAYOM_AVATARS.map(a=>a.theme))];
 export const normalizeAvatarSearch = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const legacy: Record<string,string> = {'av-51-dinossauro-1':'aventura-coala','av-52-dinossauro-2':'aventura-coelho','av-53-dinossauro-3':'aventura-coruja','av-54-dinossauro-4':'aventura-gato','av-56-pato-1':'classicos-pato','av-02-raposa-2':'classicos-raposa','av-07-lobo-2':'aventura-guaxinim','av-28-panda-3':'classicos-panda','av-38-coelho-3':'classicos-coelho','av-44-coruja-4':'classicos-coruja'};
-export const getAvatarById = (id?:string|null) => BAYOM_AVATARS.find(a=>a.id===id || a.id===legacy[id||'']) || BAYOM_AVATARS[0];
+export const getAvatarById = (id?:string|null) => getExclusiveAvatar(id) || BAYOM_AVATARS.find(a=>a.id===id || a.id===legacy[id||'']) || BAYOM_AVATARS[0];

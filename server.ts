@@ -1141,6 +1141,8 @@ export function createBayomServer() {
     }
 
     const { pin,nickname,avatarId,teamCode,teamAction,participantToken,customAvatarDataUrl,customAvatarAccessToken }=parsed.data;
+    const exclusiveName=({'exclusive-banana':'Minions','exclusive-aranha':'Aranha','exclusive-palhacinho':'palhaçinho','exclusive-patinho':'patinho amarelinho'} as Record<string,string>)[avatarId];
+    if(exclusiveName){const access=req.headers.authorization?.replace(/^Bearer /i,'')||'';if(process.env.BAYOM_CUSTOM_AVATAR_EMAIL?.toLowerCase()!=='gustavonirch@gmail.com'||!(await canUploadCustomAvatar(access))){res.status(403).json({error:'Este personagem é exclusivo de outra conta.'});return;}}
     const custom=avatarId==='custom';
     if(custom||customAvatarDataUrl||customAvatarAccessToken){
       if(!custom||!customAvatarDataUrl||!validCustomAvatar(customAvatarDataUrl)||!customAvatarAccessToken||!(await canUploadCustomAvatar(customAvatarAccessToken))){res.status(403).json({error:'Foto personalizada não autorizada.'});return;}
@@ -1214,7 +1216,7 @@ export function createBayomServer() {
         return;
       }
 
-      const cleanNickname = sanitizeShortText(nickname, 28);
+      const cleanNickname = exclusiveName || sanitizeShortText(nickname, 28);
       if (containsInappropriateContent(cleanNickname)) {
         db.exec('ROLLBACK');
         res.status(400).json({
@@ -1276,7 +1278,7 @@ export function createBayomServer() {
         }
       }
 
-      if(!custom&&!BAYOM_AVATARS.some(a=>a.id===avatarId)){
+      if(!custom&&!exclusiveName&&!BAYOM_AVATARS.some(a=>a.id===avatarId)){
         db.exec('ROLLBACK');res.status(400).json({error:'Escolha um avatar da biblioteca Bayom.'});return;
       }
       const finalAvatarId=custom?`custom-${crypto.randomUUID()}`:avatarId;
