@@ -539,13 +539,24 @@ export const TemplatesPage: React.FC = () => {
     setError(null);
     const count = roundCounts[templateId] || defaultLength;
     try {
-      const res = await apiRequest<{ activity: Activity }>(
-        `/api/templates/${templateId}/clone`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ count }),
-        },
-      );
+      const template = BAYOM_TEMPLATES.find((item) => item.id === templateId);
+      if (!template) throw new Error('Modelo não encontrado.');
+      const slides = [...template.slides];
+      if (shuffleKeys[templateId]) {
+        for (let i = slides.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [slides[i], slides[j]] = [slides[j], slides[i]];
+        }
+      }
+      const res = await apiRequest<{ activity: Activity }>('/api/activities', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: template.title, description: template.description,
+          theme: template.theme, competitionMode: template.competitionMode,
+          speedBonusEnabled: false, rankingEnabled: true,
+          slides: slides.slice(0, Math.min(count, 20)).map((slide, orderIndex) => ({ ...slide, orderIndex })),
+        }),
+      });
       navigate(`/app/atividades/${res.activity.id}/editor`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao usar modelo.');

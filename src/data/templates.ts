@@ -15,7 +15,7 @@ interface BayomTemplate {
 function question(title: string, choices: string[], correct: number, explanation: string): TemplateSlide {
   const options = choices.map((text, i) => ({ id: 'opt-' + (i + 1), text }));
   return { type: 'multiple_choice', title, body: '', imageUrl: null, timeLimitSec: 30,
-    points: 100, options, correctAnswer: [options[correct].id], explanation, scaleMin: 1, scaleMax: 5 };
+    points: 100, options, correctAnswer: options[correct].id, explanation, scaleMin: 1, scaleMax: 5 };
 }
 
 function poll(title: string, choices: string[]): TemplateSlide {

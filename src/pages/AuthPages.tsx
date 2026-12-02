@@ -431,9 +431,9 @@ export const ForgotPasswordPage: React.FC = () => {
                     type="text"
                     required
                     value={token}
+                    disabled={busy}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
                     onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 font-mono text-xs"
                   />
@@ -444,6 +444,9 @@ export const ForgotPasswordPage: React.FC = () => {
                     type="password"
                     required
                     minLength={8}
+                    maxLength={100}
+                    autoComplete="new-password"
+                    disabled={busy}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#14251E]/20 text-sm"
@@ -451,7 +454,8 @@ export const ForgotPasswordPage: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer"
+                  disabled={busy}
+                  className="w-full py-3 rounded-lg bg-[#235C41] text-white font-semibold text-sm hover:bg-[#102E24] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {busy ? 'Redefinindo...' : 'Redefinir senha'}
                 </button>

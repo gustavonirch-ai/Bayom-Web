@@ -50,7 +50,7 @@ function activityData(input:any){
    const options=Array.isArray(s.options)?s.options.slice(0,6).map((o:any)=>({id:safe(o?.id,64)||crypto.randomUUID(),text:safe(o?.text,180)})):[];
    const image=typeof s.imageUrl==="string"&&/^(https:\/\/|\/(?!\/))/.test(s.imageUrl)?s.imageUrl.slice(0,500):null;
    const num=(v:any,min:number,max:number,d:number)=>Number.isInteger(v)&&v>=min&&v<=max?v:d;
-   return {id:crypto.randomUUID(),orderIndex:i,type:s.type,title:safe(s.title,240),body:safe(s.body,1000),imageUrl:image,timeLimitSec:num(s.timeLimitSec,5,300,30),points:num(s.points,0,2000,100),options,correctAnswer:s.correctAnswer??null,explanation:safe(s.explanation,600),scaleMin:num(s.scaleMin,1,5,1),scaleMax:num(s.scaleMax,3,10,5)};
+   return {id:uuid(s.id)?s.id:crypto.randomUUID(),orderIndex:i,type:s.type,title:safe(s.title,240),body:safe(s.body,1000),imageUrl:image,timeLimitSec:num(s.timeLimitSec,5,300,30),points:num(s.points,0,2000,100),options,correctAnswer:s.correctAnswer??null,explanation:safe(s.explanation,600),scaleMin:num(s.scaleMin,1,5,1),scaleMax:num(s.scaleMax,3,10,5)};
  });
  return {title,description:safe(input.description,500),theme,competitionMode:mode,speedBonusEnabled:input.speedBonusEnabled===true,rankingEnabled:input.rankingEnabled!==false,slides};
 }
@@ -78,8 +78,13 @@ Deno.serve(async(req)=>{
   if(route==="auth/forgot-password"&&m==="POST"){
    const email=safe(body.email,120).toLowerCase();
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new HttpError(400,"Informe um e-mail válido.");
+   const enc=new TextEncoder();
+   const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+   const hash=Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode(email)))).map(n=>n.toString(16).padStart(2,"0")).join("");
+   const reserved=await upstream("/rest/v1/rpc/bayom_reserve_recovery",{method:"POST",body:JSON.stringify({p_hash:hash})},secret);
+   if(reserved!==true)throw new HttpError(429,"Aguarde 60 segundos antes de solicitar outro código.");
    try{await upstream("/auth/v1/recover",{method:"POST",body:JSON.stringify({email})})}
-   catch(e){if(e instanceof HttpError&&(e.status===429||e.status>=500))throw new HttpError(e.status,"Não foi possível enviar o código agora. Tente novamente mais tarde.");}
+   catch(e){if(!(e instanceof HttpError)||e.status>=500||e.status===429)throw new HttpError(e instanceof HttpError?e.status:502,"Não foi possível enviar o código agora. Tente novamente mais tarde.");}
    return json({message:"Se o e-mail estiver cadastrado, você receberá um código de recuperação."});
   }
   if(route==="auth/reset-password"&&m==="POST"){

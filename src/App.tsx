@@ -163,6 +163,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/entrar" element={<LoginPage />} />
           <Route path="/cadastro" element={<RegisterPage />} />
           <Route path="/recuperar-senha" element={<ForgotPasswordPage />} />
+          <Route path="/esqueci-senha" element={<Navigate to="/recuperar-senha" replace />} />
           <Route path="/jogar" element={<PlayJoinPage />} />
           <Route path="/jogar/:pin" element={<PlayJoinPage />} />
           <Route path="/planos" element={<Navigate to="/" replace />} />
